@@ -1,0 +1,7 @@
+# View zoom test (run with KV_ZOOM=2,0,272: the bottom-left quarter of the screen, magnified 2x). Clicks are in SCREEN
+# coordinates: launcher START at game (300,452) is screen (600,360); menu START at game (210,408) is screen (420,272).
+3.0 shot z_launcher
+3.5 click 600 360
+20.0 shot z_menu
+21.0 click 420 272
+25.0 shot z_slots

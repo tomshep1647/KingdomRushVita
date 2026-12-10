@@ -1,0 +1,8 @@
+{
+  "title_id": "KRVT00001",
+  "timeout_s": 180,
+  "performance_interval_ms": 1000,
+  "close_on_completion": false,
+  "prepare": {"install": {"source": "./build/vita21main/kingdomrush.vpk"}},
+  "completion": {"log": {"path": "ux0:data/kingdomrush/log.txt", "literal": "setMode(400, 500)"}}
+}

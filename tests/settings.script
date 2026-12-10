@@ -1,0 +1,12 @@
+# Menu Options, then slot -> map -> map settings gear (The owner's Settings crash, 2026-12-09). 960x544 Vita settings.
+3.5 click 300 452
+20.0 click 210 470
+24.0 shot s_menu_options
+26.0 key escape
+28.0 shot s_menu_after
+30.0 click 210 408
+34.0 click 372 387
+40.0 click 480 270
+48.0 shot s_map
+48.5 click 40 35
+52.0 shot s_map_settings

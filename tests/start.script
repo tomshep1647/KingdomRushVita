@@ -1,0 +1,25 @@
+# klove harness input script: <seconds> <op> [args]   ops: click X Y | move X Y | key NAME | shot NAME | quit
+# Launcher (400x500): pick HD image quality, 30 FPS, then START.
+1.0 shot launcher
+2.0 click 300 226
+2.5 click 300 306
+3.0 shot launcher_hd30
+3.5 click 300 452
+# main menu (1024x768)
+20.0 shot menu
+21.0 click 130 578
+24.0 shot slots
+24.5 click 350 548
+28.0 shot after_new_game
+32.0 shot difficulty
+32.5 click 512 380
+36.0 shot map
+36.5 click 207 572
+40.0 shot level1_card
+40.5 click 705 500
+50.0 shot level1_instructions
+50.5 click 420 565
+53.0 click 937 735
+54.0 shot level1_battle_start
+65.0 shot level1_battle_11s
+80.0 shot level1_battle_26s

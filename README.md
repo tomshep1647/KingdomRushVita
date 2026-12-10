@@ -1,0 +1,119 @@
+# Kingdom Rush for PS Vita (unofficial port)
+
+An unofficial PS Vita port of the desktop version of Kingdom Rush. **It contains no game data**: no game code,
+images, sounds, music, fonts or text. You need your own, legally bought copy of the desktop game (GOG or Steam).
+On its first launch the Vita converts the game from your own copy of `Kingdom Rush.exe`.
+
+Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: this port does not work without it.
+
+> Status: private test build. Do not share the VPK outside the test group.
+
+## What you need
+
+- A PS Vita or PS TV running custom firmware: **HENkaku or Ensō**, with **VitaShell** installed.
+- **libshacccg.suprx** extracted and decrypted on the console (the graphics library vitaGL needs it to compile
+  shaders). Many homebrew ports need it, so you may have it already. If not, follow
+  https://samilops2.gitbook.io/vita-troubleshooting-guide/shader-compiler/extract-libshacccg.suprx (the usual way is
+  the ShaRKBR33D app).
+- **Your own Kingdom Rush, desktop version** (GOG or Steam). Tested with version 5.6.12, the current one, which an
+  up-to-date Steam or GOG install has. Other 5.x builds are accepted with an "untested version" note on the setup
+  screen: please report how they run.
+- About **650 MB free on ux0:** while the setup runs (your exe is 358 MB, the converted game ~280 MB). Afterwards
+  ~280 MB if you let the setup delete the exe.
+
+## Install
+
+1. Install `kingdomrush_tester.vpk` with VitaShell. It appears on the home screen as "Kingdom Rush (tester setup)",
+   title ID **KRVT00003**.
+2. On your PC, find `Kingdom Rush.exe` in your game folder:
+   - GOG: usually `C:\GOG Games\Kingdom Rush\` (or right-click the game in GOG Galaxy > Manage installation > Show folder).
+   - Steam: right-click Kingdom Rush > Manage > Browse local files.
+3. Copy `Kingdom Rush.exe` to your Vita as **`ux0:data/kingdomrush_tester/Kingdom Rush.exe`** (VitaShell's FTP or
+   USB mode; create the `kingdomrush_tester` folder if it is not there). Copy it as it is: do not rename, unpack or
+   change it. Below, "the data folder" means `ux0:data/kingdomrush_tester/`.
+4. Start the game. The first launch shows the setup screen:
+   - it checks the exe and the free space,
+   - converts the images (to the Vita's compressed texture format) and the music (to AAC for the Vita's hardware
+     audio decoder) on all CPU cores, with a progress bar,
+   - and at the end asks whether to delete the exe (Cross: delete, Circle: keep). Your PC copy is never touched.
+
+   The setup takes **about 3 minutes** at 500 MHz (longer at the standard 333 MHz). Keep the Vita on the charger.
+   If it is interrupted (battery, crash, closing the app), just start the game again: it carries on where it stopped.
+5. Later launches go straight to the game.
+6. Optional, for the game's own icon and LiveArea: the setup also builds **`kingdomrush_icon.vpk`** in the data folder
+   (this same app plus icon and LiveArea art made from your own copy; nothing is downloaded). The Vita reads an
+   app's LiveArea **only on a fresh install** (installing over the app keeps the old one), so:
+   1. Close the game. On the home screen, hold its bubble and choose Delete. This removes only the app: your saves,
+      the converted game and the VPK are in the data folder and stay.
+   2. In VitaShell, open the data folder and install `kingdomrush_icon.vpk`.
+   3. The new bubble (at the end of the home screen) has the game's icon and LiveArea. If you set a PSVshell
+      overclock for KRVT00003, check it is still there.
+
+## Controls
+
+- **Touch screen**: works like the mouse (tap towers, buttons, the map).
+- **Pinch** on the battlefield or the world map: zoom in and out (the buttons and HUD stay where they are).
+  **Right stick**: move around the zoomed view.
+- **Left stick / D-pad + Cross**: a cursor ring for playing without touch (Cross taps under the ring).
+- **Circle**: back / pause. **L / R**: the two powers (L: rain of fire, R: reinforcements).
+
+Optional settings, as small text files in the data folder (create them with VitaShell; restart the game after a
+change):
+
+- `controls.txt`, one setting per line:
+  - `deadzone 0.25`: stick dead zone (0 to 0.9). Raise it if the view or cursor drifts on its own.
+  - `cursor 0`: turn the cursor ring off (Cross and the D-pad no longer move or tap it); `cursor 1` turns it on.
+  - `ghosttouch 1`: ignore a touch that stays perfectly still for 1.5 s (for a front screen that registers
+    phantom touches). Off by default.
+- `menu_scale.txt`, one number: the size of the world-map menus (Hero room, Upgrades, Encyclopedia, Achievements,
+  Options). Default `1.4`; try `1.2` to `1.6`. The battle HUD is not affected.
+
+## Performance
+
+The game runs at a locked 30 FPS. It is tested on a Vita at **500 MHz CPU / 222 MHz GPU**. Those clocks are an
+overclock you set yourself, **per app**, with a plugin such as PSVshell: start the game, open PSVshell's menu, set
+CPU 500 / GPU 222 and save the profile for this game (title ID **KRVT00003**). Overclocking adds heat and may
+shorten the hardware's life; it is your choice. At the standard 333 MHz CPU / 111 MHz GPU, busy battles drop to
+about **21 FPS** (measured on stage 1). The DMR and CapUnlocker plugins are optional.
+
+## Problems
+
+- The setup says the version is not supported: it is not a 5.x desktop build (for example a very old one). Tell us
+  which version it found.
+- "Not enough space": free the amount it shows on ux0: and start again.
+
+## Sending a bug report
+
+Copy these files to your PC (VitaShell's FTP or USB mode) and send them with a short description:
+
+1. **What happened**, what you did just before, which stage or screen, and roughly when.
+2. **`ux0:data/kingdomrush_tester/log.txt`**: the log of the current (or last) run. It starts with the version line
+   (`klove-vita 0.1 ...`), your clocks and free memory.
+3. **`ux0:data/kingdomrush_tester/log.txt.prev`**: the run before it. If the game crashed or froze and you started it
+   again, the crash is in this one, so send it too.
+4. If the Vita showed an error code (for example C2-12828-1): the code, and any **`ux0:data/*.psp2dmp`** file with
+   that time (the Vita's own crash dump).
+5. Optional: a screenshot (PS + START) and your PSVshell clocks.
+
+The logs contain no personal data beyond the Vita's free space, memory and clock readings and the game's file names.
+Your saves are in `ux0:data/kingdomrush_tester/save/`: send them only if asked (they help reproduce a stuck stage).
+
+## Version
+
+The version (for example **0.1**) is on the setup screen, at the top of `log.txt` and in the Vita's app information
+(`00.01`). What changed in each version is in `CHANGELOG.md`.
+
+## Third-party code in the VPK
+
+The full licence texts are in `THIRD_PARTY_NOTICES.txt` in the package.
+
+- **vitaGL** and **vitaShaRK** (Rinnegatamante), GNU LGPL 3.0, linked statically. Their sources are at
+  https://github.com/Rinnegatamante/vitaGL and https://github.com/Rinnegatamante/vitaShaRK. A **relink kit**
+  (`kingdomrush_relink_<version>.tar.gz`: the port's object files, the other static libraries and the link script)
+  is available on request for each release, so you can rebuild the app against a modified vitaGL or vitaShaRK.
+- **LuaJIT 2.0.5** (MIT), with a PSP2 patch.
+- **math-neon** (MIT), **stb_image / stb_image_write / stb_truetype / stb_rect_pack / stb_vorbis** (public domain /
+  MIT), **VisualOn vo-aacenc** (Apache 2.0).
+- **SceShaccCgExt** (bythos14), GNU LGPL 2.1, linked statically: https://github.com/bythos14/SceShaccCgExt. The same
+  relink kit covers it.
+- VitaSDK runtime libraries and system stubs.
