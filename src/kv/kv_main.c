@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "kv.h"
 #include <luajit.h>   /* LUAJIT_VERSION_NUM: the 2.1 build reads overlay21 */
@@ -721,6 +722,16 @@ int main(int argc, char **argv)
   lua_State *L;
 #ifdef __vita__
   static char game_zip[256];
+#ifdef KV_ROOT_OLD_DIR
+  /* The release build's data folder was renamed (0.1 early release: ux0:data/kingdomrush_tester -> KingdomRushVita).
+     A player set up under the old name keeps the converted game and saves: the old folder is renamed once, here,
+     before anything opens a file in it. */
+  int migrated = 0;
+  {
+    struct stat st;
+    if (stat(KV_ROOT, &st) != 0 && stat(KV_ROOT_OLD_DIR, &st) == 0) migrated = rename(KV_ROOT_OLD_DIR, KV_ROOT) == 0 ? 1 : -1;
+  }
+#endif
   kv_fs_set_save_root(KV_ROOT "/save");
   snprintf(shot_dir, sizeof shot_dir, "%s", "");
   {   /* data.txt names the current game zip (zips are named by content hash, so new data is a new file, never an overwrite) */
@@ -743,6 +754,10 @@ int main(int argc, char **argv)
     else if (argv[i][0] != '-') game = argv[i];
   }
   kv_log_open(log);
+#ifdef KV_ROOT_OLD_DIR
+  if (migrated == 1) kv_log("data folder: moved %s to %s (saves and converted game kept)", KV_ROOT_OLD_DIR, KV_ROOT);
+  if (migrated == -1) kv_log("data folder: could not rename %s to %s; starting with the new folder", KV_ROOT_OLD_DIR, KV_ROOT);
+#endif
 #ifdef __vita__
   {   /* optional scripted input on the device: same format as tests/*.script */
     FILE *sf = fopen(KV_ROOT "/script.txt", "r");

@@ -979,11 +979,11 @@ int kv_setup_run(const char *root)
           "sce_sys/livearea/contents/bg.png", "sce_sys/livearea/contents/startup.png",
           "sce_sys/livearea/contents/template.xml" };
         int k;
-        snprintf(p, sizeof p, "%s/kingdomrush_icon.vpk", S.root);
+        snprintf(p, sizeof p, "%s/KingdomRushVita_icon.vpk", S.root);
         livearea_ok = livearea_ok && write_vpk(p, app, NAMES, 7);
         for (k = 0; k < 7; k++) { char q[400]; snprintf(q, sizeof q, "%s/%s", app, NAMES[k]); remove(q); }
       }
-      kv_log("setup: %s/kingdomrush_icon.vpk (this app + LiveArea art from the player's copy) %s (%.1f s)", S.root,
+      kv_log("setup: %s/KingdomRushVita_icon.vpk (this app + LiveArea art from the player's copy) %s (%.1f s)", S.root,
              livearea_ok ? "ready" : "NOT made", kv_time() - t0);
     }
   }
@@ -1025,7 +1025,7 @@ int kv_setup_run(const char *root)
         /* at scale 2 a line holds at most 80 characters: keep each under ~75 so nothing runs off the screen */
         text_center(420, 2, "OPTIONAL, FOR THE GAME'S OWN ICON AND LIVEAREA:", 0.55f, 0.50f, 0.45f);
         text_center(443, 2, "DELETE THIS APP'S BUBBLE, THEN INSTALL WITH VITASHELL", 0.55f, 0.50f, 0.45f);
-        snprintf(l, sizeof l, "%s/KINGDOMRUSH_ICON.VPK", S.root);
+        snprintf(l, sizeof l, "%s/KINGDOMRUSHVITA_ICON.VPK", S.root);
         text_center(466, 2, l, 0.55f, 0.50f, 0.45f);
         text_center(489, 2, "(YOUR SAVES AND THE CONVERTED GAME ARE KEPT.)", 0.55f, 0.50f, 0.45f);
       }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Relink the Kingdom Rush tester app with your own vitaGL (LGPL-3.0). See RELINK.md.
+# Relink the Kingdom Rush Vita app with your own vitaGL (LGPL-3.0). See RELINK.md.
 # Usage: VITASDK=~/vitasdk VGL_LIB=/path/to/libvitaGL.a ./relink.sh
 set -e
 cd "$(dirname "$0")"
@@ -13,6 +13,6 @@ VITASDK=$VITASDK bash vita_link.sh out/eboot.elf arm-vita-eabi-g++ @ARCH@ -Wl,-q
 cd out
 vita-elf-create eboot.elf eboot.velf > /dev/null
 vita-make-fself -s -c eboot.velf eboot.bin
-vita-mksfoex -s TITLE_ID=KRVT00003 -s APP_VER=@APP_VER@ -d ATTRIBUTE2=12 "Kingdom Rush (tester setup)" param.sfo
-vita-pack-vpk -s param.sfo -b eboot.bin kingdomrush_tester.vpk
-ls -la kingdomrush_tester.vpk
+vita-mksfoex -s TITLE_ID=KRVT00003 -s APP_VER=@APP_VER@ -d ATTRIBUTE2=12 "Kingdom Rush Vita" param.sfo
+vita-pack-vpk -s param.sfo -b eboot.bin KingdomRushVita.vpk
+ls -la KingdomRushVita.vpk

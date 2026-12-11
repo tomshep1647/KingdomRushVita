@@ -16,8 +16,8 @@ labels: bug
 - Plugins you think matter (e.g. DMR, CapUnlocker):
 
 **Files** (copy them with VitaShell's FTP or USB mode and attach them here)
-- [ ] `ux0:data/kingdomrush_tester/log.txt` (the current or last run)
-- [ ] `ux0:data/kingdomrush_tester/log.txt.prev` (the run before; send it if the game crashed or froze)
+- [ ] `ux0:data/KingdomRushVita/log.txt` (the current or last run)
+- [ ] `ux0:data/KingdomRushVita/log.txt.prev` (the run before; send it if the game crashed or froze)
 - [ ] Error code, if the Vita showed one (e.g. C2-12828-1), and any `ux0:data/*.psp2dmp` file from that time
 - [ ] Optional: a screenshot (PS + START)
 

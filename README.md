@@ -24,15 +24,15 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
 
 ## Install
 
-1. Copy `kingdomrush_tester.vpk` to your Vita (for example to `ux0:data/`), select it in VitaShell, press Cross
-   and confirm the install. It appears on the home screen as "Kingdom Rush (tester setup)",
+1. Copy `KingdomRushVita.vpk` to your Vita (for example to `ux0:data/`), select it in VitaShell, press Cross
+   and confirm the install. It appears on the home screen as "Kingdom Rush Vita",
    title ID **KRVT00003**.
 2. On your PC, find `Kingdom Rush.exe` in your game folder:
    - GOG: usually `C:\GOG Games\Kingdom Rush\` (or right-click the game in GOG Galaxy > Manage installation > Show folder).
    - Steam: right-click Kingdom Rush > Manage > Browse local files.
-3. Copy `Kingdom Rush.exe` to your Vita as **`ux0:data/kingdomrush_tester/Kingdom Rush.exe`** (VitaShell's FTP or
-   USB mode; create the `kingdomrush_tester` folder if it is not there). Copy it as it is: do not rename, unpack or
-   change it. Below, "the data folder" means `ux0:data/kingdomrush_tester/`.
+3. Copy `Kingdom Rush.exe` to your Vita as **`ux0:data/KingdomRushVita/Kingdom Rush.exe`** (VitaShell's FTP or
+   USB mode; create the `KingdomRushVita` folder if it is not there). Copy it as it is: do not rename, unpack or
+   change it. Below, "the data folder" means `ux0:data/KingdomRushVita/`.
 4. Start the game. The first launch shows the setup screen:
    - it checks the exe and the free space,
    - converts the images (to the Vita's compressed texture format) and the music (to AAC for the Vita's hardware
@@ -44,20 +44,24 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
    If it is interrupted (battery, crash, closing the app), just start the game again: it carries on where it stopped.
 5. Later launches go straight to the game. A new save starts with the difficulty choice, then the world map: tap the
    flag marked "Start here!" for the first stage.
-6. Optional, for the game's own icon and LiveArea: the setup also builds **`kingdomrush_icon.vpk`** in the data folder
+6. Optional, for the game's own icon and LiveArea: the setup also builds **`KingdomRushVita_icon.vpk`** in the data folder
    (this same app plus icon and LiveArea art made from your own copy; nothing is downloaded). The Vita reads an
    app's LiveArea **only on a fresh install** (installing over the app keeps the old one), so:
    1. Close the game. On the home screen, hold its bubble and choose Delete. This removes only the app: your saves,
       the converted game and the VPK are in the data folder and stay.
-   2. In VitaShell, open the data folder and install `kingdomrush_icon.vpk`.
+   2. In VitaShell, open the data folder and install `KingdomRushVita_icon.vpk`.
    3. The new bubble (at the end of the home screen) has the game's icon and LiveArea. If you set a PSVshell
       overclock for KRVT00003, check it is still there.
 
-### Updating to a newer tester build
+### Updating to a newer version
 
-Install the new `kingdomrush_tester.vpk` over the old one with VitaShell. Your saves and the converted game are in
-the data folder and are kept; the setup does not run again. (If you installed `kingdomrush_icon.vpk`, installing
+Install the new `KingdomRushVita.vpk` over the old one with VitaShell. Your saves and the converted game are in
+the data folder and are kept; the setup does not run again. (If you installed `KingdomRushVita_icon.vpk`, installing
 over it keeps its icon and LiveArea.)
+
+If you set up the very first upload (data folder `ux0:data/kingdomrush_tester`, bubble "Kingdom Rush (tester
+setup)"), the same applies: on the next launch the game renames that folder to `ux0:data/KingdomRushVita` by itself
+and keeps everything.
 
 ## Controls
 
@@ -106,16 +110,16 @@ are optional.
 Copy these files to your PC (VitaShell's FTP or USB mode) and send them with a short description:
 
 1. **What happened**, what you did just before, which stage or screen, and roughly when.
-2. **`ux0:data/kingdomrush_tester/log.txt`**: the log of the current (or last) run. It starts with the version line
+2. **`ux0:data/KingdomRushVita/log.txt`**: the log of the current (or last) run. It starts with the version line
    (`klove-vita 0.1 ...`), your clocks and free memory.
-3. **`ux0:data/kingdomrush_tester/log.txt.prev`**: the run before it. If the game crashed or froze and you started it
+3. **`ux0:data/KingdomRushVita/log.txt.prev`**: the run before it. If the game crashed or froze and you started it
    again, the crash is in this one, so send it too.
 4. If the Vita showed an error code (for example C2-12828-1): the code, and any **`ux0:data/*.psp2dmp`** file with
    that time (the Vita's own crash dump).
 5. Optional: a screenshot (PS + START) and your PSVshell clocks.
 
 The logs contain no personal data beyond the Vita's free space, memory and clock readings and the game's file names.
-Your saves are in `ux0:data/kingdomrush_tester/save/`: send them only if asked (they help reproduce a stuck stage).
+Your saves are in `ux0:data/KingdomRushVita/save/`: send them only if asked (they help reproduce a stuck stage).
 
 ## Version
 
@@ -138,7 +142,7 @@ The full licence texts are in `THIRD_PARTY_NOTICES.txt` in the package.
 
 - **vitaGL** and **vitaShaRK** (Rinnegatamante), GNU LGPL 3.0, linked statically. Their sources are at
   https://github.com/Rinnegatamante/vitaGL and https://github.com/Rinnegatamante/vitaShaRK. A **relink kit**
-  (`kingdomrush_relink_<version>.tar.gz`: the port's object files, the other static libraries and the link script)
+  (`KingdomRushVita_relink_<version>.tar.gz`: the port's object files, the other static libraries and the link script)
   is attached to each release, so you can rebuild the app against a modified vitaGL or vitaShaRK.
 - **LuaJIT 2.0.5** (MIT), with a PSP2 patch.
 - **math-neon** (MIT), **stb_image / stb_image_write / stb_truetype / stb_rect_pack / stb_vorbis** (public domain /

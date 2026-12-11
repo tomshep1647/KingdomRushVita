@@ -73,25 +73,25 @@ $(B)/vita21main/kingdomrush.vpk: $(B)/vita21/kingdomrush21.vpk
 	cd $(B)/vita21main && $(VITASDK)/bin/vita-pack-vpk -s param.sfo -b eboot.bin kingdomrush.vpk
 	@ls -la $@
 # The tester package as testers get it, installed beside the owner's app to try the first-launch setup on the owner's
-# Vita: title KRVT00003, data folder ux0:data/kingdomrush_tester (the exe is copied there; the owner's data is not used).
+# Vita: title KRVT00003, data folder ux0:data/KingdomRushVita (was kingdomrush_tester) (the exe is copied there; the owner's data is not used).
 # Only kv_main.c differs (KV_ROOT_DIR); the rest are the normal objects.
 # Safe app. (Neither a safe nor an unsafe app can write its own ux0:app/<id>/sce_sys, Vita 2026-12-10: the setup
 # builds an installable app folder with the tester's LiveArea art instead, see kv_setup.c.)
 TESTER_FSELF_FLAGS ?= -s
 .PHONY: vita-tester
-vita-tester: $(B)/vita-tester/kingdomrush_tester.vpk
+vita-tester: $(B)/vita-tester/KingdomRushVita.vpk
 $(B)/obj-vita-tester/kv_main.o: src/kv/kv_main.c $(KV_HDR) $(VGL_LIB) $(LJ_VITA_LIB) | $(VOAAC_VITA_LIB)
 	@mkdir -p $(dir $@)
-	$(VCC) $(KV_VITA_CFLAGS) -DKV_ROOT_DIR='"ux0:data/kingdomrush_tester"' -c $< -o $@
+	$(VCC) $(KV_VITA_CFLAGS) -DKV_ROOT_DIR='"ux0:data/KingdomRushVita"' -DKV_ROOT_OLD_DIR='"ux0:data/kingdomrush_tester"' -c $< -o $@
 KV_VITA_TESTER_OBJ := $(filter-out $(B)/obj-vita/kv_main.o,$(KV_VITA_OBJ)) $(B)/obj-vita-tester/kv_main.o
 $(B)/vita-tester/eboot.elf: $(KV_VITA_TESTER_OBJ) $(LJ_VITA_LIB) $(VGL_LIB) $(VOAAC_VITA_LIB)
 	@mkdir -p $(dir $@)
 	VITASDK=$(VITASDK) bash scripts/vita_link.sh $@ $(VITACROSS)g++ $(VITA_ARCH) -Wl,-q -o $@ $(KV_VITA_TESTER_OBJ) $(KV_VITA_LIBS) -lstdc++
-$(B)/vita-tester/kingdomrush_tester.vpk: $(B)/vita-tester/eboot.elf
+$(B)/vita-tester/KingdomRushVita.vpk: $(B)/vita-tester/eboot.elf
 	cd $(B)/vita-tester && $(VITASDK)/bin/vita-elf-create eboot.elf eboot.velf >/dev/null
 	cd $(B)/vita-tester && $(VITASDK)/bin/vita-make-fself $(TESTER_FSELF_FLAGS) -c eboot.velf eboot.bin
-	cd $(B)/vita-tester && $(VITASDK)/bin/vita-mksfoex -s TITLE_ID=KRVT00003 -s APP_VER=$(KV_APP_VER) -d ATTRIBUTE2=12 "Kingdom Rush (tester setup)" param.sfo
-	cd $(B)/vita-tester && $(VITASDK)/bin/vita-pack-vpk -s param.sfo -b eboot.bin kingdomrush_tester.vpk
+	cd $(B)/vita-tester && $(VITASDK)/bin/vita-mksfoex -s TITLE_ID=KRVT00003 -s APP_VER=$(KV_APP_VER) -d ATTRIBUTE2=12 "Kingdom Rush Vita" param.sfo
+	cd $(B)/vita-tester && $(VITASDK)/bin/vita-pack-vpk -s param.sfo -b eboot.bin KingdomRushVita.vpk
 	@ls -la $@
 
 # Third-party licence texts for the shipped eboot (from the sources we build, plus VitaSDK headers).
@@ -100,7 +100,7 @@ $(B)/THIRD_PARTY_NOTICES.txt: scripts/notices.sh
 
 # LGPL-3.0 relink kit for vitaGL / vitaShaRK (docs/RELINK.md): our objects + the other static libs + link script.
 .PHONY: relink-kit
-relink-kit: $(B)/vita-tester/kingdomrush_tester.vpk $(B)/THIRD_PARTY_NOTICES.txt
+relink-kit: $(B)/vita-tester/KingdomRushVita.vpk $(B)/THIRD_PARTY_NOTICES.txt
 	@rm -rf $(B)/relink && mkdir -p $(B)/relink/obj $(B)/relink/lib
 	cp $(KV_VITA_TESTER_OBJ) $(B)/relink/obj/
 	cp $(LJ_VITA_LIB) $(B)/relink/lib/libluajit.a
@@ -110,17 +110,17 @@ relink-kit: $(B)/vita-tester/kingdomrush_tester.vpk $(B)/THIRD_PARTY_NOTICES.txt
 	sed -e 's|@OBJS@|$(notdir $(KV_VITA_TESTER_OBJ))|' -e 's|@LIBS@|$(filter -l%,$(KV_VITA_LIBS))|' \
 	    -e 's|@APP_VER@|$(KV_APP_VER)|' -e 's|@ARCH@|$(VITA_ARCH)|' scripts/relink.sh.in > $(B)/relink/relink.sh
 	chmod +x $(B)/relink/relink.sh
-	tar -C $(B) -czf $(B)/kingdomrush_relink_$(KV_VERSION).tar.gz relink
-	@ls -la $(B)/kingdomrush_relink_$(KV_VERSION).tar.gz
+	tar -C $(B) -czf $(B)/KingdomRushVita_relink_$(KV_VERSION).tar.gz relink
+	@ls -la $(B)/KingdomRushVita_relink_$(KV_VERSION).tar.gz
 
 # What testers get: the VPK, README (install guide), CHANGELOG and the licence notices. No game data: checked below.
 .PHONY: tester-package
-tester-package: $(B)/vita-tester/kingdomrush_tester.vpk README.md CHANGELOG.md LICENSE $(B)/THIRD_PARTY_NOTICES.txt
+tester-package: $(B)/vita-tester/KingdomRushVita.vpk README.md CHANGELOG.md LICENSE $(B)/THIRD_PARTY_NOTICES.txt
 	@rm -rf $(B)/tester-package && mkdir -p $(B)/tester-package
-	cp $(B)/vita-tester/kingdomrush_tester.vpk README.md CHANGELOG.md LICENSE $(B)/THIRD_PARTY_NOTICES.txt $(B)/tester-package/
-	cd $(B)/tester-package && zip -q -X kingdomrush_vita_tester_$(KV_VERSION).zip kingdomrush_tester.vpk README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.txt
-	@unzip -l $(B)/tester-package/kingdomrush_vita_tester_$(KV_VERSION).zip
-	@! unzip -l $(B)/vita-tester/kingdomrush_tester.vpk | grep -i -E '\.(png|jpg|ogg|ttf|otf|lua)$$' || { echo "game-like files in the tester VPK"; exit 1; }
+	cp $(B)/vita-tester/KingdomRushVita.vpk README.md CHANGELOG.md LICENSE $(B)/THIRD_PARTY_NOTICES.txt $(B)/tester-package/
+	cd $(B)/tester-package && zip -q -X KingdomRushVita_$(KV_VERSION).zip KingdomRushVita.vpk README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.txt
+	@unzip -l $(B)/tester-package/KingdomRushVita_$(KV_VERSION).zip
+	@! unzip -l $(B)/vita-tester/KingdomRushVita.vpk | grep -i -E '\.(png|jpg|ogg|ttf|otf|lua)$$' || { echo "game-like files in the tester VPK"; exit 1; }
 
 # The owner's personal VPK: the normal app (KRVT00001) plus LiveArea art made from the owner's own game copy
 # (tools/livearea_personal.py -> build/livearea_personal, game art: never in git, never shared). Pillow runs on the
