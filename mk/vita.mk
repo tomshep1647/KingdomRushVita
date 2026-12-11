@@ -105,7 +105,7 @@ relink-kit: $(B)/vita-tester/kingdomrush_tester.vpk $(B)/THIRD_PARTY_NOTICES.txt
 	cp $(KV_VITA_TESTER_OBJ) $(B)/relink/obj/
 	cp $(LJ_VITA_LIB) $(B)/relink/lib/libluajit.a
 	cp $(VOAAC_VITA_LIB) $(B)/relink/lib/libvo-aacenc.a
-	cp docs/RELINK.md VERSION $(B)/THIRD_PARTY_NOTICES.txt scripts/vita_link.sh $(B)/relink/
+	cp docs/RELINK.md VERSION LICENSE $(B)/THIRD_PARTY_NOTICES.txt scripts/vita_link.sh $(B)/relink/
 	printf 'vitaGL commit %s\nbuild flags: %s\n' "$$(git -C $(VGL_DIR) log -1 --format=%H)" "$(VGL_FLAGS)" > $(B)/relink/vitagl.txt
 	sed -e 's|@OBJS@|$(notdir $(KV_VITA_TESTER_OBJ))|' -e 's|@LIBS@|$(filter -l%,$(KV_VITA_LIBS))|' \
 	    -e 's|@APP_VER@|$(KV_APP_VER)|' -e 's|@ARCH@|$(VITA_ARCH)|' scripts/relink.sh.in > $(B)/relink/relink.sh
@@ -115,10 +115,10 @@ relink-kit: $(B)/vita-tester/kingdomrush_tester.vpk $(B)/THIRD_PARTY_NOTICES.txt
 
 # What testers get: the VPK, README (install guide), CHANGELOG and the licence notices. No game data: checked below.
 .PHONY: tester-package
-tester-package: $(B)/vita-tester/kingdomrush_tester.vpk README.md CHANGELOG.md $(B)/THIRD_PARTY_NOTICES.txt
+tester-package: $(B)/vita-tester/kingdomrush_tester.vpk README.md CHANGELOG.md LICENSE $(B)/THIRD_PARTY_NOTICES.txt
 	@rm -rf $(B)/tester-package && mkdir -p $(B)/tester-package
-	cp $(B)/vita-tester/kingdomrush_tester.vpk README.md CHANGELOG.md $(B)/THIRD_PARTY_NOTICES.txt $(B)/tester-package/
-	cd $(B)/tester-package && zip -q -X kingdomrush_vita_tester_$(KV_VERSION).zip kingdomrush_tester.vpk README.md CHANGELOG.md THIRD_PARTY_NOTICES.txt
+	cp $(B)/vita-tester/kingdomrush_tester.vpk README.md CHANGELOG.md LICENSE $(B)/THIRD_PARTY_NOTICES.txt $(B)/tester-package/
+	cd $(B)/tester-package && zip -q -X kingdomrush_vita_tester_$(KV_VERSION).zip kingdomrush_tester.vpk README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.txt
 	@unzip -l $(B)/tester-package/kingdomrush_vita_tester_$(KV_VERSION).zip
 	@! unzip -l $(B)/vita-tester/kingdomrush_tester.vpk | grep -i -E '\.(png|jpg|ogg|ttf|otf|lua)$$' || { echo "game-like files in the tester VPK"; exit 1; }
 

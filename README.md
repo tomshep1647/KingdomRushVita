@@ -122,6 +122,16 @@ Your saves are in `ux0:data/kingdomrush_tester/save/`: send them only if asked (
 The version (for example **0.1**) is on the setup screen, at the top of `log.txt` and in the Vita's app information
 (`00.01`). What changed in each version is in `CHANGELOG.md`.
 
+## Licence
+
+The port's own code (the LÖVE-compatible engine, the Vita platform layer, the setup converter and the build
+scripts) is free software under the **GNU General Public License, version 3 or (at your option) any later version**:
+see `LICENSE`. Copyright (C) 2026 tomshep1647.
+
+This covers only this project's code. Kingdom Rush itself (its code, images, sounds, music, fonts and text) belongs
+to Ironhide Game Studio and is not part of this project or its licence; the third-party libraries below keep their
+own licences.
+
 ## Third-party code in the VPK
 
 The full licence texts are in `THIRD_PARTY_NOTICES.txt` in the package.
@@ -129,7 +139,7 @@ The full licence texts are in `THIRD_PARTY_NOTICES.txt` in the package.
 - **vitaGL** and **vitaShaRK** (Rinnegatamante), GNU LGPL 3.0, linked statically. Their sources are at
   https://github.com/Rinnegatamante/vitaGL and https://github.com/Rinnegatamante/vitaShaRK. A **relink kit**
   (`kingdomrush_relink_<version>.tar.gz`: the port's object files, the other static libraries and the link script)
-  is available on request for each release, so you can rebuild the app against a modified vitaGL or vitaShaRK.
+  is attached to each release, so you can rebuild the app against a modified vitaGL or vitaShaRK.
 - **LuaJIT 2.0.5** (MIT), with a PSP2 patch.
 - **math-neon** (MIT), **stb_image / stb_image_write / stb_truetype / stb_rect_pack / stb_vorbis** (public domain /
   MIT), **VisualOn vo-aacenc** (Apache 2.0).
