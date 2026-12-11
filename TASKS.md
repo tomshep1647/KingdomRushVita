@@ -39,7 +39,7 @@
     draw and all of update is the game's own Lua, which must stay on the main thread. A render thread could move at
     most ~2-3 ms, minus the cost of handing commands over.
   - Sleep/resume: power callback logs sleep/wake and gives the game one frame (not the time asleep) as the first step
-    after waking. Boots fine; NOT yet verified with a real sleep (needs the owner's hand on the power button).
+    after waking. Verified by the owner on the Vita (2026-12-11): power-button sleep mid-battle, the battle carried on normally.
   - **Tower stress (owner's request):** stages 21, 20, 26, 13, 19, every build spot (14-15) a top-tier tower with all
     abilities at max, a wave every 10 s: 0 crashes, 0 Lua errors, heap peak 86-99 MB, VMEM free >= 29 MB, audio
     0.3-0.8 ms per frame, 0 underruns. FPS (JIT as it was) avg 18-25, worst 10 s 12.6-16.6: [CPU-bound] game Lua.

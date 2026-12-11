@@ -13,8 +13,7 @@ Version numbers are MAJOR.MINOR; the app shows its version on the setup screen a
 - Licence: the port's own code is GPL 3.0 or later (`LICENSE`, now also in the package). The game stays Ironhide's.
 - Zoom without touch: hold Triangle to zoom in and Square to zoom out, on the battlefield and the world map.
 - Setup: the last screen's hint about the optional icon/LiveArea VPK no longer runs off both edges of the screen.
-- Sleep/resume: after waking the Vita the game should carry on from where it was instead of jumping ahead (not yet
-  tested with a real sleep: please report how it goes).
+- Sleep/resume: after waking the Vita (power button) a battle carries on from where it was instead of jumping ahead.
 
 - Hero room: the close button (X) sits in its round socket (it was drawn beside it, leaving an empty circle).
 - Less Lua work per frame on every screen: the menu hover check is reused while the cursor or finger has not moved
