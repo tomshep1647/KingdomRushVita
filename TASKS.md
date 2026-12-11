@@ -1,5 +1,132 @@
 # Tasks (in order)
 
+## 2026-12-10 night (the owner asleep; overnight perf + polish, Vita use allowed)
+
+- Public repo (owner's choice on the decision card, 12:20 UTC): github.com/tomshep1647/KingdomRushVita, one commit of
+  the cleaned files, author = GitHub noreply. This private repo keeps its history. **No release yet**: attaching the
+  tester zip + relink kit waits for the owner's own yes.
+- Hero room "white circle": the empty round socket at the panel's top right. The template places close_button for the
+  fullhd panel art; the ipad art we load is narrower at the same height, so the X sat ~55 units right of its socket.
+  Moved to (828, y-3) in the map-menu hook. **Verified on the Vita** (X in socket, tap closes the room).
+- Stage-5 battle on the Vita, 9 archer towers, waves called early (log_p5, 500/222): 30.0 FPS throughout waves 1-5,
+  peak update 12.8 + draw 5.2 ms, game thread 56% of core 1 (others <10%), heap peak 92 MB of 192, VMEM >= 33 MB free
+  in battle, audio 0.36 ms/frame, 0 underruns. A "new tower unlocked" card paused it at wave 5 (route now taps its OK).
+- kui hover cache (hover_lua in kv_main.c): KWindow's per-frame hover hit test reused for an unchanged mouse position
+  (0.2 s). PC profile, busy stage 5: hit_topmost 5.1% -> 0.9% of Lua time; same game state. Vita run: in progress.
+- Hover cache on the Vita (log_p6, same route): 30.0 FPS; early-wave update 5.7-6.1 ms vs 6.7-7.2 without (log_p5);
+  busiest stretch (wave 6, many enemies) update 15.5 + draw 5.6 ms = 65% of core 1, worst frame 41 ms.
+- **Stage loads (Vita, 5 stages in and out, loads.sh):** VMEM reserve 24 -> 3 MB (kv_plat.h). With 24 MB the
+  VMEM-low full GC ran on 10 of 11 screen changes and freed 34-66 KB in 420-630 ms each time (log_ldA). With 3 MB it
+  runs only near exhaustion (2 of 11, at 3.4 MB free; log_ldD). Per screen change, freeze total (frames > 50 ms)
+  3.7-4.2 s -> 3.3-3.8 s where it no longer runs (~0.4 s less); no crash, min VMEM 3.4 MB. Repeat run (log_ldF):
+  11 changes, no crash, collect never ran, min VMEM 6.7 MB, mean 3.49 s per change (ldA 3.86 s). The rest is the
+  game's own Lua level load (~1.1-1.2 s) and its full collects (~1.2 s per load, needed: see next lines).
+- **Night 2 (2026-12-10/11), all ran on the Vita (driven by me) at 500/222 unless marked PC:**
+  - PC: all 26 stages started from a test save (every stage unlocked), waves called: 26/26 load, 0 Lua errors.
+    PC: Heroic (mode 2) and Iron (mode 3) on all 26: 52/52 load, 0 Lua errors (hint cards stay up, so few waves ran).
+  - Vita: stages 6-26, test save (owner's save moved aside and restored each run), no towers, a wave every 15 s,
+    lives held: 0 crashes, 0 Lua errors; heap peak 93-98 MB of 192; VMEM free never under 24 MB. FPS dips to
+    17.5-26 in the last minute of the heaviest (13, 14, 19, 26): [CPU-bound] game Lua, update 33 + draw 13 ms on one
+    core (enemies pile up with no towers; harsher than play).
+  - **Bug fixed (card fit):** with the 1.5x HUD the two-tower "New towers unlocked" card (stages 6, 8) was taller than
+    the screen; its banner and OK were off-screen and the battle could not go on. Now shrunk to fit (0.80x) while
+    shown. Vita: stage 8 card fits, OK closes it, waves run (5-7 waves vs 0 before).
+  - **Late-frame sleep skip:** the game's 1 ms rest in a frame already past 33 ms is skipped. A/B on the Vita, stages
+    13 and 19, two runs each: game's sleep 1.20 -> 0.00 ms per frame, last-minute FPS +0.1..+0.8 (20.1/21.1 -> 20.9/21.6
+    and 20.9/21.3 -> 21.6/21.4). Kept on; KV_ROOT/no_lateskip.txt turns it off.
+  - **Render thread: decided against (measured).** gfxprof switch (KV_ROOT/gfxprof.txt) on stage 13: our love.graphics
+    C code is 1.9-3.1 ms of a 13-18 ms draw (700-1140 calls, 2.6 us each; GL submit 0.4-0.6 ms of it). The rest of
+    draw and all of update is the game's own Lua, which must stay on the main thread. A render thread could move at
+    most ~2-3 ms, minus the cost of handing commands over.
+  - Sleep/resume: power callback logs sleep/wake and gives the game one frame (not the time asleep) as the first step
+    after waking. Boots fine; NOT yet verified with a real sleep (needs the owner's hand on the power button).
+  - **Tower stress (owner's request):** stages 21, 20, 26, 13, 19, every build spot (14-15) a top-tier tower with all
+    abilities at max, a wave every 10 s: 0 crashes, 0 Lua errors, heap peak 86-99 MB, VMEM free >= 29 MB, audio
+    0.3-0.8 ms per frame, 0 underruns. FPS (JIT as it was) avg 18-25, worst 10 s 12.6-16.6: [CPU-bound] game Lua.
+    Per system (stage 13, ms per frame): main_script (unit/tower coroutines) 20-43, render 12-20, particle_system 5-7,
+    game_gui 2. Heaviest scripts: tower_bfg, tower_arcane_wizard, soldier_barbarian, soldier_paladin, tower_tesla.
+  - **LuaJIT's JIT never worked on the Vita (found 2026-12-11):** traces started 474k, compiled 0, flushes 321k in
+    5 minutes. ARM traces must be within 32 MB of the VM code; sceKernelAllocMemBlockForVM gives blocks farther away,
+    so each trace aborts after up to 25 allocate/free syscalls. JIT off: stage 13 tower stress avg 18.3 -> 28.0 FPS,
+    worst 10 s 13.5 -> 21.6. Now off by default on the Vita (KV_ROOT/jit_on.txt turns it back on); boot log prints
+    where an executable block lands vs the VM code, for a later attempt to place the code within range.
+  - **After JIT off (Vita, tower stress, same 5 stages):** avg FPS 29.6 / 29.7 / 29.5 / 27.6 / 29.2 (stages 21, 20, 26,
+    13, 19), worst 10 s 21.7-26.5; 0 crashes, 0 Lua errors, heap peak 92-97 MB, VMEM free >= 37 MB. The executable
+    block lands at 0x8dc00000, the VM code at 0x810afb38 (203 MB apart). Repeats on stage 13: JIT on 18.1-19.3,
+    off 27.6-28.3 (five runs). Per system with the JIT off (stage 13 late): main_script 12-15 ms, render 5.5-7,
+    particle_system 3.3-4, game_gui 1.4-1.5 ms per frame.
+  - Render thread, re-checked with the JIT off: our love.graphics C code 3.2-3.5 ms per frame (1230-1280 calls) of a
+    13-14 ms draw, GL submit 0.7-0.9 ms of it. Most of the C share is batching that needs the main thread's state;
+    a render thread could move about 1 ms. Not built.
+  - GC pause A/B (JIT off, stage 13 tower stress, two runs each): 200 -> avg 28.2 / 28.1, 400 -> 28.3 / 28.2. No
+    difference; 200 kept.
+  - Sleep/resume via the bridge: not possible. The bridge cannot inject PS or power; `app launch NPXS10015` (Settings)
+    closed the game instead of suspending it and Settings showed C2-12570-5. Left for the owner's power button.
+  - Stage load (stage 13, Vita): two frames of ~1.3-1.4 s behind the loading screen; image creation is 135 ms of
+    it, the rest is the game's own Lua and a 0.2 s full GC it asks for. Background image preloading could save at
+    most ~0.1 s; not built.
+  - **JIT on the Vita, attempt (patches/luajit-2.0.5-psp2.patch):** one 4 MB mcode area (never a second one) with
+    veneers (`ldr pc, [pc, #-4]`) to lj_vm_exit_handler / lj_vm_exit_interp at its start. Vita, jit_on.txt, two runs:
+    the game reached the main menu and then ignored taps (never reached the map) [CPU-bound: miscompiled or
+    misbehaving traces]; JIT off on the same build: 28.0 / 28.5 FPS. Not pursued: PC shows only 5-10% less update
+    time with the JIT for this game. The patch stays (it only matters with jit_on.txt); JIT stays off.
+  - Heroic (3, 14) and Iron (9, 22) on the Vita, JIT off: 29.7-29.8 FPS avg, 0 Lua errors, 0 crashes.
+  - 60 FPS: the game's tick follows its fps setting (TICK_LENGTH 1/60 at 60, PC); Vita tower stress needs ~25 ms
+    logic + ~13 ms draw per frame, so 60 is out for busy fights. 30 locked stays.
+  - Stages 6-26 on the JIT-off build (Vita, 500/222, no towers, wave every 15 s): avg 29.0-29.9 FPS on every stage,
+    slowest 10 s 20.3-29.4 (right after loads), 0 crashes, 0 Lua errors, heap peak 95-99 MB, VMEM free >= 24 MB.
+  - Standard clocks (KRVT00002 has no overclock: 333 / 111 MHz; current eboot put in, 2.1 eboot put back): stages 10
+    and 19 avg 29.5 / 28.7 (slowest 10 s 22.0 / 19.0); stage 13 tower stress avg 23.0-23.4. README table updated.
+  - Release prep (not published): tester zip + relink kit rebuilt from 180e571 (build/tester-package,
+    build/kingdomrush_relink_0.1.tar.gz), scanned: no game files, no personal paths; tester eboot boot-checked as
+    KRVT00003 (menu, JIT off). Public-repo update: local commit aaeb814 in build/public-sync (same snapshot as private
+    HEAD, author = the owner's GitHub noreply), not pushed. Waiting for the owner: licence, README status line, go.
+  - Vita cleanup: 227 of my test files in ux0:data/kingdomrush moved to the bridge trash; the owner's slot_1 is
+    byte-identical to tonight's first backup.
+  - Tester dry run (2026-12-11, release zip, KRVT00003 at 333/111): VPK install via the bridge, setup 1045 files in
+    293.7 s + LiveArea VPK 20.9 s, 0 failed; new save -> difficulty (Cross works) -> map -> stage 1 at 30.0 FPS.
+    Found: the setup's last screen ran its LiveArea hint off both edges (82 characters at scale 2): split in 4 lines.
+  - "Dip after a stage loads" (log_19_nojit): the 10 s perf window that holds the load reads 21-26 FPS, but the slow
+    frames are the load itself: game logic building the stage (1.0-1.4 s frames), the game's own full collects
+    (sound_db.lua:313, 265 ms; deferred merges 175-299 ms). Once the stage is up it is 30.0 except one-off frames
+    when a notification card first draws its text (new glyphs + canvases, 130-230 ms). Skipping the load collects
+    crashed twice (VMEM, see kv_main.c), so they stay. Possible later: warm the notification card fonts/canvases.
+  - Zoom without touch: Triangle / Square held zoom the battle and map view (2x per second), around the ring.
+  - Endless mode: not in the GOG desktop release (no map flag, no HUD art; level 81 code and waves are leftovers).
+    Forcing it crashes on the missing `top_left_endless` sprite; players cannot reach it. Nothing to port.
+  - Test rig notes: the bridge does not overwrite an existing file (move it aside first) and keeps transfer state per
+    source path (use a new source name per upload).
+- **Release v0.1 (the owner, 2026-12-10 12:21: "Attach the package"):** DRAFT on the public repo KingdomRushVita, tag
+  v0.1 on its main, with kingdomrush_vita_tester_0.1.zip and kingdomrush_relink_0.1.tar.gz built from cd9dbee
+  (private repo). Not published: before publishing, the README's "private test build" line and the public repo's
+  source (one commit behind these fixes) need the owner's decision. Relink kit objects no longer carry build paths
+  (-ffile-prefix-map); checked: no /home paths, names or e-mail in either file. Boot check on the Vita: map, 0 errors.
+- Final build battle check (log_p7, stage 5, 9 archers, to wave 6 of 15): 30.0 FPS in every 10 s window of the
+  battle; worst battle frame 41.6 ms; busiest window update 14.8 + draw 5.5 ms, game thread 63% of one core, other
+  cores <= 6%; Lua heap peak 95 MB of 192; VMEM >= 32 MB free in battle; audio 0.75 ms/frame at peak (budget 1 ms),
+  0 underruns; 0 Lua errors.
+- Popups (stage card, Victory/Defeat): a new canvas costs 2.3 ms on the Vita, nearly all the clear (log_ldF); canvases
+  are ~19 ms of a ~196 ms stage-card frame. The rest is the game's own UI Lua on its first draw (PC profile: spread
+  across kui, no hotspot). Left as is.
+- Tried and dropped (2026-12-11): small canvases as a zeroed upload instead of a framebuffer clear. Canvas creation
+  2.3 -> 0.1-0.2 ms and popup frames' canvas time 20 -> 1.5 ms (log_ldG vs log_ldF), but the popup frames themselves
+  did not shrink (stage card 177-197 vs 180-196 ms): the cost is the first render pass on a new render target, paid
+  when the game first draws into the canvas. No gain, so reverted.
+- **Late waves (Vita, log_p8; test-only pre.lua held lives at 20, all 15 waves called early, so busier than normal
+  play):** waves 13-15 update up to 20.3 + draw 7.8 ms, game thread up to 84% of one core, 29.5-30.0 FPS per 10 s
+  window, single frames 40-45 ms; heap peak 98 MB; VMEM >= 28 MB free; audio <= 0.75 ms. PC wave-14 profile: the
+  game's render system (systems.lua render.on_update, its own nested insertsort) 29% of Lua, entity iteration 9.5%,
+  sprite drawing 18%. All game code; the sort is a closure inside the game's function, so not replaceable without
+  rewriting game code. JIT: ~2/3 of traces abort on PC (pairs not compiled in 2.0); 2.1 was measured before (no gain).
+- Tried and dropped: running the game's full collects incrementally after each frame. The Vita crashed loading the
+  world map (psp2core-1796908992, log_ldC; old + new textures ran VMEM out). Screen changes need the old screen freed
+  at once.
+- Also tried and dropped: skipping the game's repeat full collects at the end of a screen change (heap grew < 2 MB in
+  the last 6 s, >= 16 MB VMEM free; 169-283 ms each). Crashed loading the world map after stage 1
+  (psp2core-1796910500, log_ldE) although 33 MB was free when it skipped. Lesson: on a screen change VMEM has no safe
+  slack; do not delay or skip the game's collects. Remaining load time is the game's own Lua.
+- (done, see above) Stage-load VMEM-low collect now only below 3 MB free.
+
 ## 2026-12-10 (the owner back 05:11; queue from the owner via the project thread)
 
 **Verified on the Vita (driven by the agent), LuaJIT 2.0, 500/222 MHz:**
@@ -26,8 +153,10 @@
   upload on the main thread. **Default stays LuaJIT 2.0.** The tester package therefore does not need the 2.0 -> 2.1
   bytecode conversion.
 
-**Still open in smoothness:** Defeat/Victory popup opening is one ~180 ms frame (draw 113-157 ms: 15-19 new canvases
-cost ~16 ms, the rest is the game's own Lua UI code on first draw; no canvas switches). Stage load ~2 s frame.
+**Still open in smoothness (2026-12-11: measured, left as the game's own cost):** popup opening is one ~180-200 ms
+frame (~20 ms is new GXM render targets for its canvases, vitaGL destroys them when unused; the rest is the game's
+own Lua UI code on first draw). Stage load: ~1.2 s game Lua + ~1.2 s of the game's full collects, which must stay
+(two attempts to delay them crashed the Vita, see the night notes at the top).
 
 **Open, in order:**
 1. Smoothness leftovers above (low priority).
@@ -54,7 +183,9 @@ cost ~16 ms, the rest is the game's own Lua UI code on first draw; no canvas swi
    (stick drift, and a phantom front touch centre-left). Committed: learned stick rest + 25% round dead zone, ring only
    on a deliberate push; ghost-touch filter written and unit-tested but OFF by default (controls.txt: ghosttouch 1).
    the owner: leave it as is for now.
-6. Render thread: not started on purpose (GL submit ~0.5 ms of the frame). Per-core load line to be checked.
+6. Render thread: not started on purpose. Checked on the Vita 2026-12-10/11: GL submit 0.2-0.7 ms of the frame even in
+   the busiest late waves, so a render thread could save at most that. The per-core load line works (log_p7, log_p8).
+5b-status: done (menus at 1.4x, menu_scale.txt; in the README).
 
 ## Where we stopped (2026-12-09, ~20:55 JST; the owner asked to finish the 2.0 vs 2.1 run, then stop)
 
@@ -114,14 +245,21 @@ verified on the Vita until a run there is seen.
   level 1 battle (wave 2/7) at 30 FPS; the owner played stages 1 and 2. Log lines tagged.
 - **T7 Audio under 1 ms per frame.** Music as KVAA (hardware AAC through SceAudiodec, `tools/mkaac.py`), a streamer
   thread decodes into per-source rings so the mixer never decodes or waits, block mixing with NEON, CPU-time (not wall)
-  measurement. **In progress**: PC verified (0 underruns, music continuous); last Vita run (before the streamer) measured
-  1.4-5 ms [CPU-bound: mixer waited on the decoder under the audio lock]. Needs a Vita run.
+  measurement. **Done (Vita, driven by the agent, 2026-12-10/11)**: 0.17-0.75 ms per frame (busiest late waves 0.75),
+  0 underruns in every battle and load run (log_p5..p8, log_ldA..ldG).
 - **T7b Stage-change crash** (the owner, ~stage 3, 2026-12-09, no dump): log ends mid-load with textures 93 MB and 4.5 MB VMEM
   free [VMEM-bound: old stage's images not yet collected]. Fix in the build: full Lua GC before a texture upload when
-  free VMEM < 24 MB (logged). Needs a Vita run through several stage changes.
+  free VMEM is nearly gone (now < 3 MB, was 24 MB) plus the game's own collects merged after the frame. **Done (Vita,
+  driven by the agent)**: stages 5-1 in and out, 11 screen changes per run, 5 runs without a crash (log_ldA, ldB, ldD,
+  ldF, ldG; min VMEM 3.4-7.7 MB). Two variants that delayed the collects did crash (ldC, ldE) and were dropped.
 - **T8 Stutter with many enemies / Rain of Fire** (the owner, stage 1). Diagnose first: per-frame split (Lua update, draw +
   GPU submit, particles, audio lock waits, GC), is LuaJIT's JIT active on the Vita (mcode allocation) or interpreting.
-  Clocks were stock 333/166 MHz in the logs so far.
+  Clocks were stock 333/166 MHz in the logs so far. **Measured (Vita, driven by the agent, 2026-12-11, 500/222,
+  log_p9)**: stage 5, 9 archers, all 15 waves called early, Rain of Fire and reinforcements cast whenever ready, lives
+  held at 20 by a test-only pre.lua (moved aside afterwards). The powers cost nothing visible (particles 0.0 ms). Every
+  10 s window 29.4-30.0 FPS except the single busiest one at the end (all waves stacked): 25.6 FPS, update 28 + draw
+  9 ms [CPU-bound: the game's own Lua on the main thread, 96% of one core; other cores <= 7%]. Heap peak 72 MB, VMEM
+  >= 24 MB free, audio 0.42-0.56 ms, 0 underruns, 0 Lua errors. In normal play waves are not stacked like this.
 - **T9 Controls for touch and buttons** (the owner: "feels like a PC copy, finicky on touch"). Investigate in the bytecode
   whether the desktop build has a tablet/touch mode (ipad image set, `getTouches`, platform/device checks) that klove
   could enable by reporting a tablet. Plan buttons: stick / d-pad cursor, X = tap, shoulders for Rain of Fire and

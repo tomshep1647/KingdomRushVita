@@ -32,11 +32,15 @@ void kv_plat_thread_register(const char *name);   /* call at the start of each o
 void kv_plat_cpu_line(char *buf, size_t n);   /* CPU time per registered thread since the last call, and its core */
 int  kv_plat_cpu_count(void);
 size_t kv_plat_vram_free(void);   /* GPU memory free for textures (PC: SIZE_MAX, no limit) */
-#define KV_VRAM_RESERVE (24u * 1024 * 1024)   /* below this much free VMEM, textures trigger a full Lua GC first */
+/* below this much free VMEM (plus the texture's size) a new texture runs a full Lua GC first (last resort; was 24 MB:
+   see g_newImage_ in kv_gfx.c) */
+#define KV_VRAM_RESERVE (3u * 1024 * 1024)
 uint64_t kv_plat_thread_cpu_us(void);   /* CPU time used by the calling thread (not wall time), microseconds */
 /* per-frame profile, summed over the perf period and logged by kv_main.c (seconds, or counts) */
 enum { KV_PROF_UPDATE, KV_PROF_DRAW, KV_PROF_SUBMIT, KV_PROF_SWAP, KV_PROF_SLEEP, KV_PROF_DRAWS, KV_PROF_VERTS,
-       KV_PROF_AUDIOWAIT, KV_PROF_PARTICLES, KV_PROF_NPART, KV_PROF_GC, KV_PROF_GLYPH, KV_PROF_CANVAS, KV_PROF_IMAGE, KV_PROF_SETCANVAS, KV_PROF_COUNT };
+       KV_PROF_AUDIOWAIT, KV_PROF_PARTICLES, KV_PROF_NPART, KV_PROF_GC, KV_PROF_GLYPH, KV_PROF_CANVAS, KV_PROF_IMAGE, KV_PROF_SETCANVAS,
+       KV_PROF_GFXC, KV_PROF_GFXN,   /* measurement only (gfxprof): time in our love.graphics C functions, and calls */
+       KV_PROF_COUNT };
 extern double kv_prof[KV_PROF_COUNT];
 /* kv_audio.c, for the platform's audio log line: the music streamer's CPU time, and mixer underruns so far */
 void kv_audio_stats(uint64_t *streamer_cpu_us, uint32_t *underruns);

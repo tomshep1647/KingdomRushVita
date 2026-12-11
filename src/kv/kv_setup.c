@@ -1022,10 +1022,12 @@ int kv_setup_run(const char *root)
       if (livearea_ok) {
         char l[200];
         /* The Vita takes in an app's LiveArea only on a fresh install, never on an update (owner's Vita, 2026-12-10) */
-        text_center(430, 2, "OPTIONAL, FOR THE GAME'S OWN ICON AND LIVEAREA: DELETE THIS APP'S", 0.55f, 0.50f, 0.45f);
-        snprintf(l, sizeof l, "BUBBLE, THEN WITH VITASHELL INSTALL %s/KINGDOMRUSH_ICON.VPK", S.root);
-        text_center(455, 2, l, 0.55f, 0.50f, 0.45f);
-        text_center(480, 2, "(YOUR SAVES AND THE CONVERTED GAME ARE KEPT).", 0.55f, 0.50f, 0.45f);
+        /* at scale 2 a line holds at most 80 characters: keep each under ~75 so nothing runs off the screen */
+        text_center(420, 2, "OPTIONAL, FOR THE GAME'S OWN ICON AND LIVEAREA:", 0.55f, 0.50f, 0.45f);
+        text_center(443, 2, "DELETE THIS APP'S BUBBLE, THEN INSTALL WITH VITASHELL", 0.55f, 0.50f, 0.45f);
+        snprintf(l, sizeof l, "%s/KINGDOMRUSH_ICON.VPK", S.root);
+        text_center(466, 2, l, 0.55f, 0.50f, 0.45f);
+        text_center(489, 2, "(YOUR SAVES AND THE CONVERTED GAME ARE KEPT.)", 0.55f, 0.50f, 0.45f);
       }
       frame_end();
       b = buttons();

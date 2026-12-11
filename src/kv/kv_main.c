@@ -10,6 +10,17 @@
 #include <luajit.h>   /* LUAJIT_VERSION_NUM: the 2.1 build reads overlay21 */
 #include "kv_event.h"
 #include "kv_plat.h"
+extern int kv_late_skip;     /* kv_event.c tm_sleep */
+extern long kv_late_skipped;
+static int gfxprof_call(lua_State *L)   /* gfxprof: a timed love.graphics C function (upvalue 1: the real one) */
+{
+  lua_CFunction f = (lua_CFunction)lua_touserdata(L, lua_upvalueindex(1));
+  double t0 = kv_time();
+  int r = f(L);
+  kv_prof[KV_PROF_GFXC] += kv_time() - t0;
+  kv_prof[KV_PROF_GFXN] += 1;
+  return r;
+}
 
 uint8_t *kv_gfx_read_screen(int *w, int *h);
 int kv_write_png(const char *path, int w, int h, const uint8_t *rgba);
@@ -153,9 +164,16 @@ void kv_main_after_present(void)
         }
         kv_log("%sframe split, ms per frame: update %.1f, draw %.1f (of it GL submit %.1f), swap+vsync %.1f, "
                "game's sleep %.1f, audio-lock wait %.2f, other %.1f (of it game's collectgarbage %.1f); particles %.1f ms "
-               "(%.0f drawn); %.0f draw calls, %.0f vertices per frame", tag, up, dr, sub, sw, sl, aw, other,
+               "(%.0f drawn); %.0f draw calls, %.0f vertices per frame; late sleeps skipped %ld", tag, up, dr, sub, sw, sl, aw, other,
                kv_prof[KV_PROF_GC] / n * 1000,
-               kv_prof[KV_PROF_PARTICLES] / n * 1000, kv_prof[KV_PROF_NPART] / n, kv_prof[KV_PROF_DRAWS] / n, kv_prof[KV_PROF_VERTS] / n);
+               kv_prof[KV_PROF_PARTICLES] / n * 1000, kv_prof[KV_PROF_NPART] / n, kv_prof[KV_PROF_DRAWS] / n, kv_prof[KV_PROF_VERTS] / n,
+               kv_late_skipped);
+        kv_late_skipped = 0;
+        if (kv_prof[KV_PROF_GFXN] > 0)
+          kv_log("gfxprof: our love.graphics C code %.2f ms per frame in %.0f calls (%.2f us per call), of draw %.1f ms "
+                 "(the rest of draw is the game's Lua; GL submit %.2f ms is inside the C share)",
+                 kv_prof[KV_PROF_GFXC] / n * 1000, kv_prof[KV_PROF_GFXN] / n,
+                 kv_prof[KV_PROF_GFXC] / kv_prof[KV_PROF_GFXN] * 1e6, dr, sub);
         memset(kv_prof, 0, sizeof kv_prof);
         memset(prof_prev, 0, sizeof prof_prev);
       }
@@ -307,6 +325,36 @@ static int lua_kvlog(lua_State *L) { kv_log("%s", luaL_checkstring(L, 1)); retur
    swap middleclass's internal _createIndexWrapper (an upvalue, found by name) for one that returns the class's own
    dict in exactly that case and calls the original otherwise (a game-declared __index keeps its wrapper). The game's
    files are not changed: this runs on the module it loads. Measured: tools/probe_mc.lua (98 of 99 classes wrapped). */
+/* kui hover check: every frame each KWindow's update hit-tests the whole view tree under the mouse (hit_topmost) only
+   to send on_enter / on_exit (hover). PC profile, busy stage 5: 5.1% of all Lua time. Inside update the call site is
+   always the same (same filter), so the answer for an unchanged mouse position is reused for up to 0.2 s per window;
+   presses (on_down etc.) call hit_topmost outside update and are always fresh. Measured: 5.1% -> 0.9%. Off with
+   KV_NO_HOVERCACHE / KV_ROOT/no_hovercache.txt. */
+static const char *hover_lua =
+  "local LOG = __kv_log\n"
+  "local orig_require, done = require, false\n"
+  "function require(name)\n"
+  "  local m = orig_require(name)\n"
+  "  if name == 'klove.kui' and not done then\n"
+  "    done = true\n"
+  "    local KW = rawget(_G, 'KWindow')\n"
+  "    local ht, upd = KW and KW.hit_topmost, KW and KW.update\n"
+  "    if type(ht) ~= 'function' or type(upd) ~= 'function' then LOG('hover cache: kui not as expected, off') return m end\n"
+  "    local in_upd, cache = false, setmetatable({}, { __mode = 'k' })\n"
+  "    local clock = love.timer.getTime\n"
+  "    KW.update = function(self, dt) in_upd = true; upd(self, dt); in_upd = false end\n"
+  "    KW.hit_topmost = function(self, x, y, f)\n"
+  "      if not in_upd then return ht(self, x, y, f) end\n"
+  "      local now, c = clock(), cache[self]\n"
+  "      if c and c[1] == x and c[2] == y and now - c[3] < 0.2 then return c[4] end\n"
+  "      local v = ht(self, x, y, f)\n"
+  "      if c then c[1], c[2], c[3], c[4] = x, y, now, v else cache[self] = { x, y, now, v } end\n"
+  "      return v\n"
+  "    end\n"
+  "    LOG('hover cache on (kui KWindow hover hit test reused for an unchanged mouse position, 0.2 s)')\n"
+  "  end\n"
+  "  return m\n"
+  "end\n";
 static const char *mcfix_lua =
   "local LOG = __kv_log\n"
   "__kv_log = nil\n"
@@ -523,6 +571,12 @@ static const char *prof_lua =
      drawn (when the game has finished unloading). Dropping them (the first version) left the old stage's textures in
      video memory until our VMEM-low collect ran, 0.4-0.7 s each (log_p20). */
   "  local last_full, deferred, pending = -10, 0, false\n"
+  /* Tried 2026-12-10 and dropped: running these full collects incrementally after each frame instead (old screens
+     freed a few frames later). The Vita crashed while loading the world map (psp2core-1796908992, log_ldC): old and
+     new textures together ran video memory out. Screen changes need the old screen freed at once.
+     Also dropped, same day: skipping a full collect that came within 6 s of the last one when the Lua heap had grown
+     < 2 MB and >= 16 MB VMEM was free (it skipped 30). The Vita crashed loading the world map after stage 1
+     (psp2core-1796910500, log_ldE): 33 MB was free at the skip, but the map load needed the old stage freed. */
   "  local draw = love.draw\n"
   "  if type(draw) == 'function' then love.draw = function(...)\n"
   "    draw(...)\n"
@@ -755,6 +809,7 @@ int main(int argc, char **argv)
   lua_setglobal(L, "arg");
 
   if (luaL_loadbuffer(L, boot_lua, strlen(boot_lua), "=[klove boot]") != 0 || !run_protected(L, "boot")) ok = 0;
+  int hud_ref_set = 0;   /* the larger Vita HUD is on (gui_ref below): the card fit after it depends on it */
   {   /* experiment (off unless set): HUD size. The game sizes its HUD by GUI_REF_W x GUI_REF_H (1024x768 on desktop,
          480x320 on phones; at 544 lines the desktop HUD is drawn at 0.71x). KV_GUI_REF=WxH (PC env, or the first line
          of KV_ROOT/gui_ref.txt on the Vita) replaces the game's values when constants.lua sets them. */
@@ -777,9 +832,62 @@ int main(int argc, char **argv)
                "  rawset(t, k, v) end })\n", rw, rh);
       if (luaL_loadbuffer(L, code, strlen(code), "=[klove gui_ref]") == 0 && run_protected(L, "gui_ref")) {
         kv_hud_scale = 544.0 / rh;
+        hud_ref_set = 1;
         kv_log("HUD reference size set to %dx%d (game default 1024x768): HUD drawn at %.2fx", rw, rh, 544.0 / rh);
       }
     }
+  }
+  if (ok && hud_ref_set) {   /* Battle notification card ("New towers unlocked"): laid out 640x568 for the desktop HUD
+         (768 lines). With the larger Vita HUD (512 lines) a card with two towers is taller than the screen: its banner
+         and OK button were off-screen, so the player could not close it (stages 6 and 8; PC repro at KV_GUI_REF=683x512,
+         2026-12-11). While it is shown, shrink it (never grow) so everything from the banner to the OK button fits the
+         screen with a small margin, centred. Cards that already fit are left as the game draws them. */
+    static const char fit_lua[] =
+      "local LOG = __kv_log\n"
+      "__kv_log = nil\n"
+      "local orig_require, done = require, false\n"
+      "local function fit(nv, win)\n"
+      "  if nv.hidden or type(nv.children) ~= 'table' or type(nv.pos) ~= 'table' or type(nv.scale) ~= 'table' then return end\n"
+      "  local y0, y1 = math.huge, -math.huge\n"
+      "  for _, c in ipairs(nv.children) do\n"
+      "    if not c.hidden and type(c.pos) == 'table' and type(c.size) == 'table' then\n"
+      "      local ay = type(c.anchor) == 'table' and c.anchor.y or 0\n"
+      "      y0 = math.min(y0, c.pos.y - ay); y1 = math.max(y1, c.pos.y - ay + c.size.y)\n"
+      "    end\n"
+      "  end\n"
+      "  if y1 <= y0 then return end\n"
+      "  local W = (type(win) == 'table' and type(win.scale) == 'table' and win.scale.y) or 1\n"
+      "  local H = love.graphics.getHeight() / W            -- screen height in HUD units\n"
+      "  local ay = type(nv.anchor) == 'table' and nv.anchor.y or 0\n"
+      "  local s = math.min(1, (H - 16 / W) / (y1 - y0))\n"
+      "  if s >= 0.999 or nv.scale.y < s then return end      -- fits already, or the game is still popping it in\n"
+      "  nv.scale.x, nv.scale.y = s, s\n"
+      "  nv.pos.y = H / 2 - ((y0 + y1) / 2 - ay) * s\n"
+      "  if not nv.__kv_fit_logged then nv.__kv_fit_logged = true\n"
+      "    LOG(string.format('notification card fitted to the screen: %.2fx (content %.0f HUD units, screen %.0f)', s, y1 - y0, H)) end\n"
+      "end\n"
+      "function require(name)\n"
+      "  local m = orig_require(name)\n"
+      "  if name == 'game_gui' and type(m) == 'table' and not done and type(m.init) == 'function' then\n"
+      "    done = true\n"
+      "    local init = m.init\n"
+      "    m.init = function(...)\n"
+      "      local r = { init(...) }\n"
+      "      local nv = rawget(m, 'notiview')\n"
+      "      if type(nv) == 'table' and type(nv.update) == 'function' then\n"
+      "        local up = nv.update\n"
+      "        nv.update = function(self, ...) local u = { up(self, ...) } fit(self, rawget(m, 'window')) return unpack(u) end\n"
+      "      else LOG('notification card fit: notiview not found') end\n"
+      "      return unpack(r)\n"
+      "    end\n"
+      "  end\n"
+      "  return m\n"
+      "end\n";
+    lua_pushcfunction(L, lua_kvlog);
+    lua_setglobal(L, "__kv_log");
+    if (luaL_loadbuffer(L, fit_lua, strlen(fit_lua), "=[klove card fit]") != 0 || !run_protected(L, "card fit"))
+      kv_log("notification card fit not installed: %s", lua_tostring(L, -1));
+    lua_pop(L, 1);   /* the chunk's result, or the error */
   }
   {   /* Map-screen menus (Hero room, Upgrades, Encyclopedia, Achievements, map Options, difficulty): the map screen is
          laid out for 1920x1080, so at 544 lines they are drawn at 0.50x. Each menu is a full-screen layer under the
@@ -794,7 +902,7 @@ int main(int argc, char **argv)
 #endif
     if (ms < 0.5 || ms > 2.5) ms = 1.4;
     if (ok && ms != 1.0) {
-      char code[1400];
+      char code[2400];
       snprintf(code, sizeof code,
                "local S = %.3f\n"
                "local LOG = __kv_log\n"
@@ -818,6 +926,17 @@ int main(int argc, char **argv)
                "        end\n"
                "      end\n"
                "      LOG(string.format('map menus at %%.2fx (%%d of %%d found)', S, n, #NAMES))\n"
+               /* Hero room close button: the template places it for the fullhd panel art (920x752, ratio 1.22); the
+                  ipad art we load (619x535, ratio 1.16) is drawn at the same height, so its frame ends ~55 units
+                  short and the X sat beside its round socket (the "white circle"). Move it into the socket. */
+               "      local function find(nd, id, d)\n"
+               "        if type(nd) ~= 'table' or d > 6 then return nil end\n"
+               "        if nd.id == id then return nd end\n"
+               "        for _, c in ipairs(nd.children or {}) do local f = find(c, id, d + 1) if f then return f end end\n"
+               "      end\n"
+               "      local cb = find(rawget(self, 'hero_room'), 'close_button', 0)\n"
+               "      if cb and type(cb.pos) == 'table' and cb.pos.x == 886 then cb.pos.x, cb.pos.y = 828, cb.pos.y - 3\n"
+               "        LOG('hero room close button moved into its socket') end\n"
                "      return unpack(r)\n"
                "    end\n"
                "  end\n"
@@ -883,6 +1002,66 @@ int main(int argc, char **argv)
       else { kv_log("experiment: %s failed: %s", pre, lua_tostring(L, -1)); lua_pop(L, 1); }
     }
   }
+  {   /* measurement only: KV_ROOT/gfxprof.txt (Vita) or KV_GFXPROF (PC) times every love.graphics C function (except
+         present, which waits for vblank), to see how much of love.draw a render thread could take off the main thread */
+#ifdef __vita__
+    FILE *gf = fopen(KV_ROOT "/gfxprof.txt", "r");
+    int on = gf != NULL;
+    if (gf) fclose(gf);
+#else
+    int on = getenv("KV_GFXPROF") != NULL;
+#endif
+    if (ok && on) {
+      int n = 0;
+      lua_getglobal(L, "love");
+      lua_getfield(L, -1, "graphics");
+      if (lua_istable(L, -1)) {
+        lua_pushnil(L);
+        while (lua_next(L, -2)) {
+          if (lua_iscfunction(L, -1) && lua_type(L, -2) == LUA_TSTRING && strcmp(lua_tostring(L, -2), "present") != 0) {
+            lua_CFunction f = lua_tocfunction(L, -1);
+            lua_pushvalue(L, -2);                         /* key */
+            lua_pushlightuserdata(L, (void *)f);
+            lua_pushcclosure(L, gfxprof_call, 1);
+            lua_rawset(L, -5);                            /* graphics[key] = timed f (same key: safe during lua_next) */
+            n++;
+          }
+          lua_pop(L, 1);
+        }
+      }
+      lua_pop(L, 2);
+      kv_log("gfxprof on (measurement build switch): %d love.graphics functions timed", n);
+    }
+  }
+  {   /* LuaJIT's trace compiler: off on the Vita unless KV_ROOT/jit_on.txt (PC: on unless KV_JIT_OFF).
+         On the Vita it never compiles a trace: ARM traces must sit within 32 MB of the VM's own code (branch range),
+         and sceKernelAllocMemBlockForVM places executable blocks farther away, so every trace aborts after up to 25
+         allocate-and-free attempts and the JIT flushes. Vita 2026-12-11, stage 13 with 15 top towers: 474k traces
+         started, 0 compiled, 321k flushes; FPS avg 18.3 with the JIT on vs 28.0 off. */
+#ifdef __vita__
+    FILE *jf = fopen(KV_ROOT "/jit_on.txt", "r");
+    int jit_on = jf != NULL;
+    if (jf) fclose(jf);
+#else
+    int jit_on = getenv("KV_JIT_OFF") == NULL;
+#endif
+    if (!jit_on) luaJIT_setmode(L, 0, LUAJIT_MODE_ENGINE | LUAJIT_MODE_OFF);
+#ifdef __vita__
+    kv_log("luajit: trace compiler %s", jit_on ? "left on (switch jit_on.txt)" :
+           "off: it cannot place compiled code within branch range on the Vita, so traces only cost time");
+#else
+    kv_log("luajit: trace compiler %s", jit_on ? "on" : "off (KV_JIT_OFF)");
+#endif
+  }
+  {   /* late-frame sleep skip (kv_event.c tm_sleep): on unless KV_NO_LATESKIP / KV_ROOT/no_lateskip.txt */
+#ifdef __vita__
+    FILE *nf = fopen(KV_ROOT "/no_lateskip.txt", "r");
+    if (nf) { fclose(nf); kv_late_skip = 0; }
+#else
+    if (getenv("KV_NO_LATESKIP")) kv_late_skip = 0;
+#endif
+    kv_log("late-frame sleep skip %s (a short sleep in a frame already past 33 ms is skipped)", kv_late_skip ? "on" : "off");
+  }
   {   /* middleclass lookup fix (on unless KV_NO_MCFIX / KV_ROOT/no_mcfix.txt): see mcfix_lua */
 #ifdef __vita__
     FILE *nf = fopen(KV_ROOT "/no_mcfix.txt", "r");
@@ -899,6 +1078,23 @@ int main(int argc, char **argv)
         lua_pop(L, 1);
       }
     } else if (off) kv_log("middleclass fix off (A/B switch)");
+  }
+  {   /* kui hover cache (on unless KV_NO_HOVERCACHE / KV_ROOT/no_hovercache.txt): see hover_lua */
+#ifdef __vita__
+    FILE *nf = fopen(KV_ROOT "/no_hovercache.txt", "r");
+    int off = nf != NULL;
+    if (nf) fclose(nf);
+#else
+    int off = getenv("KV_NO_HOVERCACHE") != NULL;
+#endif
+    if (ok && !off) {
+      lua_pushcfunction(L, lua_kvlog);
+      lua_setglobal(L, "__kv_log");
+      if (luaL_loadbuffer(L, hover_lua, strlen(hover_lua), "=[klove hover]") != 0 || !run_protected(L, "hover")) {
+        kv_log("hover cache not installed: %s", lua_tostring(L, -1));
+        lua_pop(L, 1);
+      }
+    } else if (off) kv_log("hover cache off (A/B switch)");
   }
   if (ok) {   /* battle zoom (zoom_lua): the battlefield zooms, the HUD does not */
     lua_pushcfunction(L, lua_kvlog);

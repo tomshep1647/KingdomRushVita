@@ -24,6 +24,8 @@
 #include "kv_stick.h"
 #include "kv_touchfilter.h"
 
+static void power_watch_start(void);   /* sleep / resume notes (below kv_time) */
+
 #define SCREEN_W 960
 #define SCREEN_H 544
 
@@ -115,6 +117,18 @@ int kv_plat_init(void)
       kv_log("vita: free memory at start: main %d KB, cdram %d KB, phycont %d KB",
              fm.size_user / 1024, fm.size_cdram / 1024, fm.size_phycont / 1024);
   }
+  power_watch_start();
+  {   /* where would LuaJIT's compiled code land? (diagnostic: ARM traces must be within 32 MB of the VM's code) */
+    extern void lj_vm_exit_handler(void);
+    void *p = NULL;
+    SceUID b = sceKernelAllocMemBlockForVM("kv_jitprobe", 1024 * 1024);
+    if (b >= 0 && sceKernelGetMemBlockBase(b, &p) == 0) {
+      long d = (long)((char *)p - (char *)(void *)lj_vm_exit_handler);
+      kv_log("vita: an executable block lands at %p, the Lua VM's code at %p: %ld MB apart (JIT needs under 16)",
+             p, (void *)lj_vm_exit_handler, (d < 0 ? -d : d) >> 20);
+    } else kv_log("vita: no executable block (sceKernelAllocMemBlockForVM 0x%08x): no JIT possible", (unsigned)b);
+    if (b >= 0) sceKernelFreeMemBlock(b);
+  }
   return 1;
 }
 
@@ -165,6 +179,38 @@ const char *kv_plat_get_title(void) { return title; }
 void kv_plat_swap(void) { vglSwapBuffers(GL_FALSE); }
 
 double kv_time(void) { return (double)(sceKernelGetProcessTimeWide() - t0) / 1e6; }
+
+/* Sleep (power button) and the PS button: a power callback notes each suspend and resume in the log, and after a
+   resume the game's next time step is one normal frame instead of however long the Vita slept (kv_event.c tm_step
+   reads kv_resumed), so enemies and wave timers carry on where they were rather than jumping ahead. Nothing else
+   changes: the screen, audio and input are the system's to restore. Not yet verified on hardware with a real sleep
+   (needs the owner's hands on the power button); the log lines say what happened when it is. */
+extern volatile int kv_resumed;   /* kv_event.c */
+static int power_cb(int notify_id, int notify_count, int arg, void *common)
+{
+  (void)notify_id; (void)notify_count; (void)common;
+  if (arg & (SCE_POWER_CB_SYSTEM_SUSPEND | SCE_POWER_CB_APP_SUSPEND))
+    kv_log("power: %s at %.3f s", arg & SCE_POWER_CB_SYSTEM_SUSPEND ? "going to sleep" : "app suspended", kv_time());
+  if (arg & (SCE_POWER_CB_SYSTEM_RESUME | SCE_POWER_CB_APP_RESUME)) {
+    kv_resumed = 1;
+    kv_log("power: %s at %.3f s (next game time step: one frame)", arg & SCE_POWER_CB_SYSTEM_RESUME ? "woke from sleep" : "app resumed",
+           kv_time());
+  }
+  return 0;
+}
+static int power_thread(SceSize args, void *argp)
+{
+  (void)args; (void)argp;
+  SceUID cb = sceKernelCreateCallback("kv power", 0, power_cb, NULL);
+  if (cb < 0 || scePowerRegisterCallback(cb) < 0) { kv_log("power callback not registered (0x%08x)", (unsigned)cb); return 0; }
+  for (;;) sceKernelDelayThreadCB(1000 * 1000);   /* callbacks run here; ~0 CPU */
+  return 0;
+}
+static void power_watch_start(void)
+{
+  SceUID th = sceKernelCreateThread("kv power", power_thread, 160, 0x4000, 0, 0, NULL);   /* low priority, any core */
+  if (th >= 0) sceKernelStartThread(th, 0, NULL);
+}
 void kv_sleep(double s) { if (s > 0) sceKernelDelayThread((SceUInt)(s * 1e6)); }
 
 /* ------------------------------------------------------------------ input */
@@ -334,7 +380,14 @@ static void cursor_sample(const SceCtrlData *p, uint32_t pressed, uint32_t relea
   if (pressed & SCE_CTRL_RTRIGGER) { kv_in_tap_game(261 * kv_hud_scale, 544 - 35 * kv_hud_scale); cur_on = 1; cur_last_use = p->timeStamp; }
   if (pressed & SCE_CTRL_CIRCLE) kv_in_key("escape", "escape", 1, 0);
   if (released & SCE_CTRL_CIRCLE) kv_in_key("escape", "escape", 0, 0);
-  if (cur_on && !(p->buttons & SCE_CTRL_CROSS) && p->timeStamp - cur_last_use > 4000000) cur_on = 0;
+  /* Triangle / Square held: zoom in / out (2x per second) on the battlefield or world map, the same view a pinch
+     moves, so the zoom needs no touch. Around the ring when it is out, else the screen centre. */
+  if (kv_view_enabled() && dt > 0 && (p->buttons & (SCE_CTRL_TRIANGLE | SCE_CTRL_SQUARE))) {
+    double f = pow(2.0, dt * ((p->buttons & SCE_CTRL_TRIANGLE) ? 1 : -1));
+    if ((p->buttons & SCE_CTRL_TRIANGLE) && (p->buttons & SCE_CTRL_SQUARE)) f = 1;
+    if (f != 1) kv_view_zoom_at(f, cur_on ? cur_x : 480, cur_on ? cur_y : 272);
+  }
+  if (cur_on &&!(p->buttons & SCE_CTRL_CROSS) && p->timeStamp - cur_last_use > 4000000) cur_on = 0;
   kv_pad_cursor_set(cur_on, cur_x, cur_y);
 }
 

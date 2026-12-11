@@ -136,18 +136,50 @@ index e04c4ee..eb14651 100644
  #define LJ_TARGET_WINDOWS	(LUAJIT_OS == LUAJIT_OS_WINDOWS)
  #define LJ_TARGET_LINUX		(LUAJIT_OS == LUAJIT_OS_LINUX)
  #define LJ_TARGET_OSX		(LUAJIT_OS == LUAJIT_OS_OSX)
+diff --git a/src/lj_asm_arm.h b/src/lj_asm_arm.h
+index 961f7e3..052f474 100644
+--- a/src/lj_asm_arm.h
++++ b/src/lj_asm_arm.h
+@@ -85,7 +85,12 @@ static MCode *asm_exitstub_gen(ASMState *as, ExitNo group)
+     asm_mclimit(as);
+   /* str lr, [sp]; bl ->vm_exit_handler; .long DISPATCH_address, group. */
+   *mxp++ = ARMI_STR|ARMI_LS_P|ARMI_LS_U|ARMF_D(RID_LR)|ARMF_N(RID_SP);
++#if LJ_TARGET_PSP2
++  /* Through the area's veneer (lr is kept: it still points at DISPATCH below). */
++  *mxp = ARMI_BL|(((LJ_MCODE_VENEER(as->J, 0)-mxp)-2)&0x00ffffffu);
++#else
+   *mxp = ARMI_BL|((((MCode *)(void *)lj_vm_exit_handler-mxp)-2)&0x00ffffffu);
++#endif
+   mxp++;
+   *mxp++ = (MCode)i32ptr(J2GG(as->J)->dispatch);  /* DISPATCH address */
+   *mxp++ = group*EXITSTUBS_PER_GROUP;
+@@ -2145,7 +2150,11 @@ static void asm_tail_fixup(ASMState *as, TraceNo lnk)
+     p[-2] = (ARMI_ADD^k) | ARMF_D(RID_SP) | ARMF_N(RID_SP);
+   }
+   /* Patch exit branch. */
++#if LJ_TARGET_PSP2
++  target = lnk ? traceref(as->J, lnk)->mcode : LJ_MCODE_VENEER(as->J, 1);
++#else
+   target = lnk ? traceref(as->J, lnk)->mcode : (MCode *)lj_vm_exit_interp;
++#endif
+   p[-1] = ARMI_B|(((target-p)-1)&0x00ffffffu);
+ }
+ 
 diff --git a/src/lj_jit.h b/src/lj_jit.h
-index a2e8fd9..8661768 100644
+index a2e8fd9..d1f538f 100644
 --- a/src/lj_jit.h
 +++ b/src/lj_jit.h
-@@ -85,13 +85,20 @@
+@@ -85,13 +85,23 @@
    JIT_F_OPT_FWD|JIT_F_OPT_DSE|JIT_F_OPT_ABC|JIT_F_OPT_SINK|JIT_F_OPT_FUSE)
  #define JIT_F_OPT_DEFAULT	JIT_F_OPT_3
  
 -#if LJ_TARGET_WINDOWS || LJ_64
 +#if LJ_TARGET_PSP2
-+/* sceKernelAllocMemBlockForVM blocks of 1 MB (as SonicMastr/LuaJIT-Vita). */
-+#define JIT_P_sizemcode_DEFAULT		1024
++/* One sceKernelAllocMemBlockForVM block of 4 MB holds all machine code: the block
++** lands far (200+ MB) from the VM's code, so traces reach the VM only through
++** veneers at the start of the area, and every trace and exit stub must share that
++** one area (ARM branches reach +-32 MB). See lj_mcode.c. */
++#define JIT_P_sizemcode_DEFAULT		4096
 +#define JIT_P_maxmcode_DEFAULT		4096
 +#elif LJ_TARGET_WINDOWS || LJ_64
  /* See: http://blogs.msdn.com/oldnewthing/archive/2003/10/08/55239.aspx */
@@ -162,7 +194,7 @@ index a2e8fd9..8661768 100644
  
  /* Optimization parameters and their defaults. Length is a char in octal! */
  #define JIT_PARAMDEF(_) \
-@@ -113,7 +120,7 @@
+@@ -113,7 +123,7 @@
    /* Size of each machine code area (in KBytes). */ \
    _(\011, sizemcode,	JIT_P_sizemcode_DEFAULT) \
    /* Max. total size of all machine code areas (in KBytes). */ \
@@ -172,7 +204,7 @@ index a2e8fd9..8661768 100644
  
  enum {
 diff --git a/src/lj_mcode.c b/src/lj_mcode.c
-index f0a1f69..770e3a0 100644
+index f0a1f69..36f5b1c 100644
 --- a/src/lj_mcode.c
 +++ b/src/lj_mcode.c
 @@ -32,13 +32,23 @@
@@ -265,7 +297,33 @@ index f0a1f69..770e3a0 100644
  
  /* Protection twiddling failed. Probably due to kernel security. */
  static LJ_NOINLINE void mcode_protfail(jit_State *J)
-@@ -344,7 +398,12 @@ MCode *lj_mcode_patch(jit_State *J, MCode *ptr, int finish)
+@@ -210,7 +264,7 @@ static void mcode_protect(jit_State *J, int prot)
+ #define mcode_validptr(p)	((p) && (uintptr_t)(p) < 0xffff0000)
+ #endif
+ 
+-#ifdef LJ_TARGET_JUMPRANGE
++#if defined(LJ_TARGET_JUMPRANGE) && !LJ_TARGET_PSP2
+ 
+ /* Get memory within relative jump distance of our code in 64 bit mode. */
+ static void *mcode_alloc(jit_State *J, size_t sz)
+@@ -292,6 +346,16 @@ static void mcode_allocarea(jit_State *J)
+   ((MCLink *)J->mcarea)->next = oldarea;
+   ((MCLink *)J->mcarea)->size = sz;
+   J->szallmcarea += sz;
++#if LJ_TARGET_PSP2
++  {  /* Veneers to the VM (out of branch range): ldr pc, [pc, #-4]; .word target */
++    MCode *v = J->mcbot;
++    lua_assert(v == LJ_MCODE_VENEER(J, 0));
++    v[0] = 0xe51ff004u; v[1] = (MCode)(uintptr_t)(void *)lj_vm_exit_handler;
++    v[2] = 0xe51ff004u; v[3] = (MCode)(uintptr_t)(void *)lj_vm_exit_interp;
++    J->mcbot = v + 4;
++    lj_mcode_sync(v, v + 4);
++  }
++#endif
+ }
+ 
+ /* Free all MCode areas. */
+@@ -344,7 +408,12 @@ MCode *lj_mcode_patch(jit_State *J, MCode *ptr, int finish)
    if (finish) {
      if (J->mcarea == ptr)
        mcode_protect(J, MCPROT_RUN);
@@ -278,3 +336,31 @@ index f0a1f69..770e3a0 100644
        mcode_protfail(J);
      return NULL;
    } else {
+@@ -380,6 +449,11 @@ void lj_mcode_limiterr(jit_State *J, size_t need)
+     lj_trace_err(J, LJ_TRERR_MCODEOV);  /* Too long for any area. */
+   if (J->szallmcarea + sizemcode > maxmcode)
+     lj_trace_err(J, LJ_TRERR_MCODEAL);
++#if LJ_TARGET_PSP2
++  /* Never a second area: it could land out of branch range of the first. */
++  if (J->mcarea)
++    lj_trace_err(J, LJ_TRERR_MCODEAL);  /* Flushes all traces, then starts over. */
++#endif
+   mcode_allocarea(J);
+   lj_trace_err(J, LJ_TRERR_MCODELM);  /* Retry with new area. */
+ }
+diff --git a/src/lj_mcode.h b/src/lj_mcode.h
+index f0847e9..f58548b 100644
+--- a/src/lj_mcode.h
++++ b/src/lj_mcode.h
+@@ -25,6 +25,11 @@ LJ_FUNC_NORET void lj_mcode_limiterr(jit_State *J, size_t need);
+ 
+ #define lj_mcode_commitbot(J, m)	(J->mcbot = (m))
+ 
++#if LJ_TARGET_PSP2
++/* Veneer k (0: lj_vm_exit_handler, 1: lj_vm_exit_interp) after the area's 2-word link. */
++#define LJ_MCODE_VENEER(J, k)	((MCode *)(J)->mcarea + 2 + 2*(k))
++#endif
++
+ #endif
+ 
+ #endif

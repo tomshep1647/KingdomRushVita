@@ -13,7 +13,9 @@ VCC           := $(VITACROSS)gcc
 KV_VITA_SRC   := $(addprefix src/kv/,$(addsuffix .c,$(KV_COMMON) kv_plat_vita))
 KV_VITA_OBJ   := $(patsubst src/kv/%.c,$(B)/obj-vita/%.o,$(KV_VITA_SRC))
 KV_VITA_CFLAGS := $(VITA_ARCH) -O2 -g -Wall -Wno-unused-function -ffast-math -I$(LJ_INC) -Ithird_party/stb -I$(VGL_DIR)/source $(VOAAC_INC) \
-  -DKV_VERSION='"$(KV_VERSION)"'
+  -DKV_VERSION='"$(KV_VERSION)"' \
+  -ffile-prefix-map=$(CURDIR)=. -ffile-prefix-map=$(VITASDK)=/vitasdk
+# (the prefix maps keep the build machine's folder names out of the debug info: the relink kit ships these objects)
 KV_VITA_LIBS  := $(LJ_VITA_LIB) $(VOAAC_VITA_LIB) $(VGL_LIB) -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub \
   -lSceKernelDmacMgr_stub -lSceGxm_stub -lSceDisplay_stub -lSceAppMgr_stub -lSceCommonDialog_stub -lSceCtrl_stub \
   -lSceTouch_stub -lSceAudio_stub -lSceAudiodec_stub -lScePower_stub -lSceSysmodule_stub -lSceLibKernel_stub -lpthread -lm -lc

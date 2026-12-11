@@ -648,28 +648,45 @@ KvTex *kv_check_texture(lua_State *L, int idx)
 
 static KvTex *canvas_new(int w, int h, int linear)
 {
+  /* where a new canvas's time goes (popups make 15-33 at once, 150-170 ms on the Vita, log_ldD): logged every 32 */
+  static double c_flush, c_tex, c_fbo, c_clear, c_rest;
+  static long c_n, c_px;
   KvTex *t = (KvTex *)calloc(1, sizeof *t);
-  double t0 = kv_time();
+  double t0 = kv_time(), t1, t2, t3, t4;
   kv_obj_init(&t->o, KV_T_CANVAS, tex_destroy);
   t->w = w; t->h = h;
   t->linear_min = linear >= 0 ? linear : def_min_linear;
   t->linear_mag = linear >= 0 ? linear : def_mag_linear;
   kv_gfx_flush();
   while (glGetError() != GL_NO_ERROR) {}
+  t1 = kv_time();
   glGenTextures(1, &t->tex);
   glBindTexture(GL_TEXTURE_2D, t->tex);
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
   kv_tex_apply_filter(t);
+  t2 = kv_time();
   glBindFramebuffer(GL_FRAMEBUFFER, canvas_fbo(t));
+  t3 = kv_time();
   glClearColor(0, 0, 0, 0);
   glClearStencil(0);
   glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+  t4 = kv_time();
   t->bytes = (size_t)w * (size_t)h * 8;
   st_texmem += (long)t->bytes;
   st_canvases++;
   tex_upload_check("canvas", w, h, t->bytes);
   apply_target();
   kv_prof[KV_PROF_CANVAS] += kv_time() - t0;   /* hitch log: "new canvases" */
+  c_flush += t1 - t0; c_tex += t2 - t1; c_fbo += t3 - t2; c_clear += t4 - t3; c_rest += kv_time() - t4;
+  c_px += (long)w * h;
+  if (++c_n % 32 == 0) {
+    double all = c_flush + c_tex + c_fbo + c_clear + c_rest;
+    kv_log("[%s] canvases: %ld made, avg %.2f ms each (flush %.2f, texture %.2f, framebuffer %.2f, clear %.2f, "
+           "other %.2f), avg %ld KB of pixels",
+           c_fbo + c_clear > c_tex + c_flush ? "GPU-bound" : "CPU-bound", c_n, all * 1000 / 32, c_flush * 1000 / 32,
+           c_tex * 1000 / 32, c_fbo * 1000 / 32, c_clear * 1000 / 32, c_rest * 1000 / 32, c_px * 4 / 32 / 1024);
+    c_flush = c_tex = c_fbo = c_clear = c_rest = 0; c_px = 0;
+  }
   return t;
 }
 
@@ -1435,7 +1452,10 @@ static int g_newImage_(lua_State *L)
   }
   d = kv_imagedata_from_arg(L, 1, &owned);
   {   /* Old screens' images are freed only when Lua collects them, so on a stage change old and new could share VMEM
-         and run it out (The owner's stage 3 crash, 2026-12-09: 4.5 MB VMEM free). When VMEM runs low, collect first. */
+         and run it out (the owner's stage 3 crash, 2026-12-09: 4.5 MB VMEM free). When VMEM is nearly gone, collect
+         first. The threshold was 24 MB: then this ran on every stage load and every return to the map and freed 34-66 KB
+         in 420-630 ms each time (15 of 15, log_ldA / log_ldB), because the old screen is still referenced at that
+         point (the game's own collects a moment later free it). Now it is a last resort only (KV_VRAM_RESERVE). */
     static double no_gain_until;   /* a collection that freed nothing is not repeated for 2 s (it costs a stall) */
     size_t need = d->dxt ? d->dxt_size : (size_t)d->w * d->h * 4, before = kv_plat_vram_free();
     if (before < need + KV_VRAM_RESERVE && kv_time() >= no_gain_until) {

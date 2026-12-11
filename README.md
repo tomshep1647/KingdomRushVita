@@ -6,7 +6,8 @@ On its first launch the Vita converts the game from your own copy of `Kingdom Ru
 
 Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: this port does not work without it.
 
-> Status: private test build. Do not share the VPK outside the test group.
+> Status: **early release (0.1)**. It plays well on the Vita, but expect bugs: please report them (see "Sending a
+> bug report" below).
 
 ## What you need
 
@@ -23,7 +24,8 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
 
 ## Install
 
-1. Install `kingdomrush_tester.vpk` with VitaShell. It appears on the home screen as "Kingdom Rush (tester setup)",
+1. Copy `kingdomrush_tester.vpk` to your Vita (for example to `ux0:data/`), select it in VitaShell, press Cross
+   and confirm the install. It appears on the home screen as "Kingdom Rush (tester setup)",
    title ID **KRVT00003**.
 2. On your PC, find `Kingdom Rush.exe` in your game folder:
    - GOG: usually `C:\GOG Games\Kingdom Rush\` (or right-click the game in GOG Galaxy > Manage installation > Show folder).
@@ -37,9 +39,11 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
      audio decoder) on all CPU cores, with a progress bar,
    - and at the end asks whether to delete the exe (Cross: delete, Circle: keep). Your PC copy is never touched.
 
-   The setup takes **about 3 minutes** at 500 MHz (longer at the standard 333 MHz). Keep the Vita on the charger.
+   The setup takes **about 3 minutes** at 500 MHz and **about 6 minutes** at the standard 333 MHz. Keep the Vita on
+   the charger.
    If it is interrupted (battery, crash, closing the app), just start the game again: it carries on where it stopped.
-5. Later launches go straight to the game.
+5. Later launches go straight to the game. A new save starts with the difficulty choice, then the world map: tap the
+   flag marked "Start here!" for the first stage.
 6. Optional, for the game's own icon and LiveArea: the setup also builds **`kingdomrush_icon.vpk`** in the data folder
    (this same app plus icon and LiveArea art made from your own copy; nothing is downloaded). The Vita reads an
    app's LiveArea **only on a fresh install** (installing over the app keeps the old one), so:
@@ -49,11 +53,17 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
    3. The new bubble (at the end of the home screen) has the game's icon and LiveArea. If you set a PSVshell
       overclock for KRVT00003, check it is still there.
 
+### Updating to a newer tester build
+
+Install the new `kingdomrush_tester.vpk` over the old one with VitaShell. Your saves and the converted game are in
+the data folder and are kept; the setup does not run again. (If you installed `kingdomrush_icon.vpk`, installing
+over it keeps its icon and LiveArea.)
+
 ## Controls
 
 - **Touch screen**: works like the mouse (tap towers, buttons, the map).
 - **Pinch** on the battlefield or the world map: zoom in and out (the buttons and HUD stay where they are).
-  **Right stick**: move around the zoomed view.
+  Without touch: hold **Triangle** to zoom in, **Square** to zoom out. **Right stick**: move around the zoomed view.
 - **Left stick / D-pad + Cross**: a cursor ring for playing without touch (Cross taps under the ring).
 - **Circle**: back / pause. **L / R**: the two powers (L: rain of fire, R: reinforcements).
 
@@ -73,8 +83,17 @@ change):
 The game runs at a locked 30 FPS. It is tested on a Vita at **500 MHz CPU / 222 MHz GPU**. Those clocks are an
 overclock you set yourself, **per app**, with a plugin such as PSVshell: start the game, open PSVshell's menu, set
 CPU 500 / GPU 222 and save the profile for this game (title ID **KRVT00003**). Overclocking adds heat and may
-shorten the hardware's life; it is your choice. At the standard 333 MHz CPU / 111 MHz GPU, busy battles drop to
-about **21 FPS** (measured on stage 1). The DMR and CapUnlocker plugins are optional.
+shorten the hardware's life; it is your choice. Measured on the Vita (waves called every 10-15 s, faster than
+normal play):
+
+| | 500 / 222 MHz | standard 333 / 111 MHz |
+|---|---|---|
+| Stages 6-26, average FPS | 29.0-29.9 | 28.7-29.5 (stages 10 and 19) |
+| Slowest 10 s in those battles | 20-29 FPS | 19-22 FPS |
+| Stage 13, every spot a top-level tower | 27.6 FPS average | 23.0-23.4 FPS average |
+
+So the standard clocks play fine in most fights and slow down in the biggest ones. The DMR and CapUnlocker plugins
+are optional.
 
 ## Problems
 

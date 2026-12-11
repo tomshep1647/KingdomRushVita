@@ -156,12 +156,18 @@ int kv_open_event(lua_State *L)
 static double t_prev, t_dt, t_fps_time, t_avg = 1.0 / 60;
 static int t_frames, t_fps;
 
+volatile int kv_resumed;   /* set by the Vita's power callback after a sleep/resume (kv_plat_vita.c) */
 static int tm_step(lua_State *L)
 {
   double now = kv_time();
   (void)L;
   if (t_prev == 0) t_prev = now;
   t_dt = now - t_prev;
+  if (kv_resumed) {   /* the first step after a resume: one frame, not the time asleep */
+    kv_resumed = 0;
+    kv_log("power: first time step after resume was %.3f s, given to the game as %.3f s", t_dt, 1.0 / 30);
+    t_dt = 1.0 / 30;
+  }
   t_prev = now;
   t_frames++;
   if (now - t_fps_time >= 1.0) {
@@ -176,10 +182,17 @@ static int tm_getDelta(lua_State *L) { lua_pushnumber(L, t_dt); return 1; }
 static int tm_getFPS(lua_State *L) { lua_pushinteger(L, t_fps); return 1; }
 static int tm_getAverageDelta(lua_State *L) { lua_pushnumber(L, t_avg); return 1; }
 static int tm_getTime(lua_State *L) { lua_pushnumber(L, kv_time()); return 1; }
+/* A short rest (2 ms or less) asked for when this frame is already past its 30 FPS budget is skipped: on the Vita a
+   1 ms sleep costs 1.2-2 ms and the frame will miss its vblank anyway (log_21, stage 21 late waves: update 31 ms,
+   draw 10 ms, game's sleep 1.2 ms per frame). Our other threads run on other cores, so nothing waits for this yield.
+   Off with KV_ROOT/no_lateskip.txt (Vita) or KV_NO_LATESKIP (PC). */
+int kv_late_skip = 1;
+long kv_late_skipped;
 static int tm_sleep(lua_State *L)
 {
   double t0 = kv_time(), s = luaL_optnumber(L, 1, 0);
   double kv_font_idle(double budget);
+  if (kv_late_skip && s > 0 && s <= 0.002 && t_prev > 0 && t0 - t_prev > 1.0 / 30) { kv_late_skipped++; return 0; }
   if (s > 0.008) s -= kv_font_idle(s - 0.006 < 0.004 ? s - 0.006 : 0.004);   /* letters drawn ahead (kv_font.c) */
   if (s > 0) kv_sleep(s);
   kv_prof[KV_PROF_SLEEP] += kv_time() - t0;   /* the game's own frame limiter: idle, not work */
