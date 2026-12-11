@@ -10,9 +10,6 @@ Version numbers are MAJOR.MINOR; the app shows its version on the setup screen a
 - Much smoother big fights: Lua's JIT compiler is switched off on the Vita, where it could never compile anything and
   only wasted time (stage 13 with every spot a top tower: 18 -> 28 FPS average; stages 6-26 now average 29-30 FPS).
 - Heaviest fights slightly smoother: about 1 ms per frame back when a frame is already late (+0.1 to +0.8 FPS).
-- Names: the files are `KingdomRushVita_0.1.zip` / `KingdomRushVita.vpk`, the home-screen bubble is "Kingdom Rush
-  Vita" and the data folder is `ux0:data/KingdomRushVita`. A `ux0:data/kingdomrush_tester` folder from the first
-  upload is renamed automatically on the next launch, keeping the converted game and saves.
 - Licence: the port's own code is GPL 3.0 or later (`LICENSE`, now also in the package). The game stays Ironhide's.
 - Zoom without touch: hold Triangle to zoom in and Square to zoom out, on the battlefield and the world map.
 - Setup: the last screen's hint about the optional icon/LiveArea VPK no longer runs off both edges of the screen.

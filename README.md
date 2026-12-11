@@ -58,11 +58,6 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
 Install the new `KingdomRushVita.vpk` over the old one with VitaShell. Your saves and the converted game are in
 the data folder and are kept; the setup does not run again. (If you installed `KingdomRushVita_icon.vpk`, installing
 over it keeps its icon and LiveArea.)
-
-If you set up the very first upload (data folder `ux0:data/kingdomrush_tester`, bubble "Kingdom Rush (tester
-setup)"), the same applies: on the next launch the game renames that folder to `ux0:data/KingdomRushVita` by itself
-and keeps everything.
-
 ## Controls
 
 - **Touch screen**: works like the mouse (tap towers, buttons, the map).
