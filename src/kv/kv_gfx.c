@@ -389,7 +389,11 @@ static GLenum stencil_glcmp(int c)
 static void apply_stencil(void)
 {
   if (in_stencil) return;
-  if (gs.stencil_cmp) {
+  /* LÖVE 0.10 gives a canvas no stencil buffer until love.graphics.stencil is drawn into it, and GL passes the
+     stencil test on a target without one. Ours always have one (cleared to 0), so a test left on from the screen
+     (a button's mask, "greater 0") hid everything drawn into a canvas: the victory screen's glow labels CONTINUE /
+     RESTART were blank (owner's report, 2026-12-11). Such a canvas ignores the test, as in LÖVE. */
+  if (gs.stencil_cmp && !(gs.canvas && !gs.canvas->stencil_used)) {
     glEnable(GL_STENCIL_TEST);
     glStencilFunc(stencil_glcmp(gs.stencil_cmp), gs.stencil_val, 0xFF);
     glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
@@ -1170,6 +1174,7 @@ static int g_stencil(lua_State *L)
   int keep = lua_toboolean(L, 4);
   luaL_checktype(L, 1, LUA_TFUNCTION);
   kv_gfx_flush();
+  if (gs.canvas) gs.canvas->stencil_used = 1;
   if (!keep) { glDisable(GL_SCISSOR_TEST); apply_scissor(); glStencilMask(0xFF); glClearStencil(0); glClear(GL_STENCIL_BUFFER_BIT); }
   in_stencil = 1;
   glEnable(GL_STENCIL_TEST);
@@ -1294,6 +1299,7 @@ static int g_setCanvas(lua_State *L)
     st_canvasswitches++;
     apply_target();
     apply_scissor();
+    apply_stencil();
     kv_prof[KV_PROF_SETCANVAS] += kv_time() - t0;   /* hitch log: "canvas switches" (flush + render-target change) */
   }
   return 0;

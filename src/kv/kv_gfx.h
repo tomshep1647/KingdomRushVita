@@ -29,6 +29,7 @@ typedef struct KvTex {
   KvObj *data;          /* Image: the ImageData it came from (kept for getData/refresh), may be NULL */
   size_t bytes;
   unsigned last_bound;  /* Canvas: when its framebuffer was last bound (the live-framebuffer LRU, kv_gfx.c) */
+  int stencil_used;     /* Canvas: love.graphics.stencil was drawn into it (until then it acts as having no stencil) */
 } KvTex;
 
 typedef struct { double x, y, w, h, sw, sh; } KvQuad;   /* a copy of a Quad (Quads are Lua tables, see kv_gfx.c) */

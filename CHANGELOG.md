@@ -1,7 +1,19 @@
 # Changelog
 
-Version numbers are MAJOR.MINOR; the app shows its version on the setup screen and at the top of `log.txt`
-(`klove-vita 0.1 ...`), and the Vita's app information shows it as `00.01`.
+Version numbers are MAJOR.MINOR[.PATCH]; the app shows its version on the setup screen and at the top of `log.txt`
+(`klove-vita 0.1.1 ...`). The Vita's app information shows 0.1 as `00.01` and 0.1.1 as `00.11`.
+
+## 0.1.1 (early release)
+
+Install it over 0.1 with VitaShell: your saves and the converted game are kept, the setup does not run again.
+
+- Victory screen: the CONTINUE and RESTART buttons show their text again (it was blank).
+- World map: the stage popup (tap a stage flag) is 1.4x larger, like the other map menus.
+- Battle zoom: the rally-point and tower range circles, the rally flag and the incoming-wave flags stay on their spot
+  when you zoom or move the view (they used to drift with the view).
+- Setup: if it finds an unsupported version (such as Steam's current 6.x build) it says to use the GOG version.
+- README: only the GOG version (5.x) works for now; Steam currently ships 6.4.46, which is not supported yet.
+- Known: opening the Victory popup still costs one slow frame (about 0.1 s measured on the Vita at 500/222 MHz).
 
 ## 0.1 (early release)
 

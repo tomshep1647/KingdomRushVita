@@ -75,6 +75,14 @@ static void take_shot(const char *name)
   free(px);
 }
 
+/* __kv_shot(name): a screenshot of the next frame into the shots folder (test-only pre.lua; needs --shots on PC) */
+static int lua_shot(lua_State *L)
+{
+  snprintf(shot_name, sizeof shot_name, "%s", luaL_optstring(L, 1, "shot"));
+  shot_pending = 1;
+  return 0;
+}
+
 void kv_main_before_present(void)
 {
   double now = kv_time() - t_start;
@@ -96,6 +104,28 @@ void kv_main_after_present(void)
     kv_view_set(z, vx, vy);
     kv_view_get(&z, &vx, &vy);
     kv_log("view zoom %.2fx at %.0f,%.0f (KV_ZOOM)", z, vx, vy);
+  }
+  {   /* PC test of zoom/pan changes during a battle: KV_ZOOM_STEPS="t:z,vx,vy;t:z,vx,vy" (t = seconds after the
+         battle turned the zoom on) */
+    static double t_on;
+    static int next_step;
+    const char *steps = getenv("KV_ZOOM_STEPS");
+    if (!kv_view_enabled()) { t_on = 0; next_step = 0; }
+    else if (steps) {
+      const char *p = steps;
+      int k;
+      if (t_on == 0) t_on = now;
+      for (k = 0; p && k < next_step; k++) { p = strchr(p, ';'); if (p) p++; }
+      if (p && *p) {
+        double t, z, vx, vy;
+        if (sscanf(p, "%lf:%lf,%lf,%lf", &t, &z, &vx, &vy) == 4 && now - t_on >= t) {
+          kv_view_set(z, vx, vy);
+          kv_view_get(&z, &vx, &vy);
+          kv_log("view zoom %.2fx at %.0f,%.0f (KV_ZOOM_STEPS, %.1f s)", z, vx, vy, now - t_on);
+          next_step++;
+        }
+      }
+    }
   }
   if (frame_n == 2 && getenv("KV_CURSOR")) {   /* PC look at the button cursor ring: KV_CURSOR=x,y */
     double x = 480, y = 272;
@@ -470,7 +500,48 @@ static const char *zoom_lua =
   "    else LOG('battle zoom: no game_scale/game_ref_origin, zoom off for this battle') end\n"
   "    return unpack(r)\n"
   "  end\n"
-  "  mod.update = function(g, ...) apply(g) return update(g, ...) end\n"
+  /* HUD widgets anchored to a world point (rally / tower range circles, the rally flag, the incoming-wave flags) are
+     placed by the game once, with g2u, when they appear; they stayed at that screen spot while the view was zoomed
+     or panned (owner, 2026-12-11). Each frame: if the game moved one, learn its world point (u2g, same transform
+     the game used); then put it where that point now is, range circles also sized with the zoom, wave flags kept on
+     screen so they can still be tapped. */
+  "  local tracked = setmetatable({}, { __mode = 'k' })\n"
+  "  local function reanchor(gg, v, z, sc, clamp, W, H)\n"
+  "    if type(v) ~= 'table' or type(v.pos) ~= 'table' or type(v.scale) ~= 'table' then return end\n"
+  "    if v.hidden then tracked[v] = nil return end\n"
+  "    local t = tracked[v]\n"
+  "    if not t or v.pos.x ~= t.px or v.pos.y ~= t.py or (sc and (v.scale.x ~= t.wsx or v.scale.y ~= t.wsy)) then\n"
+  "      local ok, wx, wy = pcall(gg.u2g, gg, { x = v.pos.x, y = v.pos.y })\n"
+  "      if not ok or type(wx) ~= 'number' or type(wy) ~= 'number' then return end\n"
+  "      t = { wx = wx, wy = wy, z0 = z, sx = v.scale.x, sy = v.scale.y }\n"
+  "      tracked[v] = t\n"
+  "    end\n"
+  "    local ok, ux, uy = pcall(gg.g2u, gg, { x = t.wx, y = t.wy })\n"
+  "    if not ok or type(ux) ~= 'number' or type(uy) ~= 'number' then return end\n"
+  "    if clamp and z > 1 then ux =math.max(32, math.min(W - 32, ux)); uy = math.max(64, math.min(H - 64, uy)) end\n"
+  "    v.pos.x, v.pos.y, t.px, t.py = ux, uy, ux, uy\n"
+  "    if sc then v.scale.x, v.scale.y = t.sx * z / t.z0, t.sy * z / t.z0; t.wsx, t.wsy = v.scale.x, v.scale.y end\n"
+  "  end\n"
+  "  local function reanchor_all()\n"
+  "    local gg = package.loaded.game_gui\n"
+  "    if not base_s or type(gg) ~= 'table' or type(gg.g2u) ~= 'function' or type(gg.u2g) ~= 'function' then return end\n"
+  "    local z = VGET()\n"
+  "    local gs = tonumber(gg.gui_scale) or 1\n"
+  "    local W, H = love.graphics.getWidth() / gs, love.graphics.getHeight() / gs\n"
+  "    reanchor(gg, rawget(gg, 'rallyrange'), z, true)\n"
+  "    reanchor(gg, rawget(gg, 'tower_range'), z, true)\n"
+  "    reanchor(gg, rawget(gg, 'tower_range_upgrade'), z, true)\n"
+  "    reanchor(gg, rawget(gg, 'rallyflag'), z, false)\n"
+  "    local wf = rawget(gg, 'wave_flags')\n"
+  "    if type(wf) == 'table' then for _, f in ipairs(wf) do reanchor(gg, f, z, false, true, W, H) end end\n"
+  "  end\n"
+  "  mod.update = function(g, ...)\n"
+  "    apply(g)\n"
+  "    local r = { update(g, ...) }\n"
+  "    local ok, e = pcall(reanchor_all)\n"
+  "    if not ok then LOG('battle zoom: HUD anchors off: ' .. tostring(e)); reanchor_all = function() end end\n"
+  "    return unpack(r)\n"
+  "  end\n"
   "  local mp, ntap = mod.mousepressed, 0\n"   /* the first taps while zoomed: where they land in the world (check) */
   "  if type(mp) == 'function' then mod.mousepressed = function(g, x, y, ...)\n"
   "    local z, vx, vy = VGET()\n"
@@ -917,7 +988,7 @@ int main(int argc, char **argv)
 #endif
     if (ms < 0.5 || ms > 2.5) ms = 1.4;
     if (ok && ms != 1.0) {
-      char code[2400];
+      char code[4800];
       snprintf(code, sizeof code,
                "local S = %.3f\n"
                "local LOG = __kv_log\n"
@@ -953,6 +1024,26 @@ int main(int argc, char **argv)
                "      if cb and type(cb.pos) == 'table' and cb.pos.x == 886 then cb.pos.x, cb.pos.y = 828, cb.pos.y - 3\n"
                "        LOG('hero room close button moved into its socket') end\n"
                "      return unpack(r)\n"
+               "    end\n"
+               /* Stage popup (LevelSelectView / EndlessLevelSelectView): made on each tap on a stage flag and kept as
+                  screen_map.level_select, so it is scaled when it appears, around its own centre, once it is at
+                  rest (scale 1: any pop-in tween has ended). Owner, 2026-12-11: it was smaller than the other menus. */
+               "    local update = m.update\n"
+               "    if type(update) == 'function' then\n"
+               "      m.update = function(self, ...)\n"
+               "        local v = rawget(self, 'level_select')\n"
+               "        if type(v) == 'table' and type(v.scale) == 'table' and type(v.pos) == 'table' and type(v.size) == 'table'\n"
+               "           and v.scale.x == 1 and v.scale.y == 1 then\n"
+               "          local ax, ay = 0, 0\n"
+               "          if type(v.anchor) == 'table' then ax, ay = v.anchor.x or 0, v.anchor.y or 0 end\n"
+               "          v.scale.x, v.scale.y = S, S\n"
+               "          v.pos.x = v.pos.x + (1 - S) * (v.size.x / 2 - ax)\n"
+               "          v.pos.y = v.pos.y + (1 - S) * (v.size.y / 2 - ay)\n"
+               "          if not self.__kv_ls_logged then self.__kv_ls_logged = true\n"
+               "            LOG(string.format('stage popup at %%.2fx (size %%dx%%d)', S, v.size.x, v.size.y)) end\n"
+               "        end\n"
+               "        return update(self, ...)\n"
+               "      end\n"
                "    end\n"
                "  end\n"
                "  return m\n"
@@ -1013,6 +1104,14 @@ int main(int argc, char **argv)
     const char *pre = getenv("KV_PRELUA");
 #endif
     if (ok && pre) {
+#ifdef __vita__
+      /* for the experiment only: __kv_shot(name) saves the next frame as KV_ROOT/shots/name.png (the bridge's own
+         capture can fail with frame_unavailable while the game runs, 2026-12-13) */
+      mkdir(KV_ROOT "/shots", 0777);
+      snprintf(shot_dir, sizeof shot_dir, "%s", KV_ROOT "/shots");
+#endif
+      lua_pushcfunction(L, lua_shot);
+      lua_setglobal(L, "__kv_shot");
       if (luaL_loadfile(L, pre) == 0 && run_protected(L, "pre.lua")) kv_log("experiment: ran %s before the game", pre);
       else { kv_log("experiment: %s failed: %s", pre, lua_tostring(L, -1)); lua_pop(L, 1); }
     }

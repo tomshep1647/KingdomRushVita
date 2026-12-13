@@ -267,7 +267,9 @@ static int check_version(void)
     kv_log("setup: [compat] Kingdom Rush desktop %s is untested (tested: %s); continuing", S.version, SUPPORTED[0]);
     return 1;
   }
-  snprintf(S.err, sizeof S.err, "FOUND KINGDOM RUSH DESKTOP VERSION %s. SUPPORTED: %s (AND OTHER 5.X BUILDS)",
+  /* Steam ships 6.4.46 (a tester's report, 2026-12-13); 6.x is not supported yet: say which copy works */
+  snprintf(S.err, sizeof S.err, "FOUND KINGDOM RUSH DESKTOP VERSION %s.|THIS PORT NEEDS A 5.X BUILD: THE GOG VERSION|"
+           "(TESTED: %s).|STEAM'S CURRENT 6.X BUILD IS NOT SUPPORTED YET.|SEE THE README FOR DETAILS.",
            S.version[0] ? S.version : "UNKNOWN", SUPPORTED[0]);
   return 0;
 }

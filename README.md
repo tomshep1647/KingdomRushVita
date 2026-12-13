@@ -6,7 +6,7 @@ version only** (see "What you need": Steam's current build is not supported yet)
 
 Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: this port does not work without it.
 
-> Status: **early release (0.1)**. It plays well on the Vita, but expect bugs: please report them (see "Sending a
+> Status: **early release (0.1.1)**. It plays well on the Vita, but expect bugs: please report them (see "Sending a
 > bug report" below).
 
 ## What you need

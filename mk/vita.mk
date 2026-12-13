@@ -3,9 +3,10 @@
 # extracted GOG files (build/game) to ux0:data/kingdomrush/game on the owner's own Vita by `make vita-data`.
 VITA_TITLE_ID := KRVT00001
 VITA_TITLE    := Kingdom Rush (klove)
-# Version: VERSION file (MAJOR.MINOR), shown in the log and the setup screen, and as param.sfo APP_VER (MM.mm).
+# Version: VERSION file (MAJOR.MINOR[.PATCH]), shown in the log and the setup screen, and as param.sfo APP_VER
+# MM.mp with mp = MINOR*10 + PATCH (0.1 shipped as 00.01; 0.1.1 is 00.11, 0.2 00.20: always increasing from here).
 KV_VERSION    := $(shell cat VERSION)
-KV_APP_VER    := $(shell printf '%02d.%02d' $(subst ., ,$(KV_VERSION)))
+KV_APP_VER    := $(shell echo $(KV_VERSION) | awk -F. '{ printf "%02d.%02d", $$1, $$2 * 10 + $$3 }')
 VGL_DIR       := third_party/src/vitaGL
 VGL_LIB       := $(VGL_DIR)/libvitaGL.a
 VGL_FLAGS     := LOG_ERRORS=1 HAVE_SHADER_CACHE=1 NO_SPLASHSCREEN=1 HAVE_SHARK_LOG=1
