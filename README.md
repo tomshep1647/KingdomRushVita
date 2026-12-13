@@ -1,8 +1,8 @@
 # Kingdom Rush for PS Vita (unofficial port)
 
 An unofficial PS Vita port of the desktop version of Kingdom Rush. **It contains no game data**: no game code,
-images, sounds, music, fonts or text. You need your own, legally bought copy of the desktop game (GOG or Steam).
-On its first launch the Vita converts the game from your own copy of `Kingdom Rush.exe`.
+images, sounds, music, fonts or text. You need your own, legally bought copy of the desktop game, **currently the GOG
+version only** (see "What you need": Steam's current build is not supported yet). On its first launch the Vita converts the game from your own copy of `Kingdom Rush.exe`.
 
 Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: this port does not work without it.
 
@@ -16,9 +16,11 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
   shaders). Many homebrew ports need it, so you may have it already. If not, follow
   https://samilops2.gitbook.io/vita-troubleshooting-guide/shader-compiler/extract-libshacccg.suprx (the usual way is
   the ShaRKBR33D app).
-- **Your own Kingdom Rush, desktop version** (GOG or Steam). Tested with version 5.6.12, the current one, which an
-  up-to-date Steam or GOG install has. Other 5.x builds are accepted with an "untested version" note on the setup
-  screen: please report how they run.
+- **Your own Kingdom Rush, desktop version 5.x: for now this means the GOG version.** Tested with GOG's 5.6.12.
+  Other 5.x builds are accepted with an "untested version" note on the setup screen: please report how they run.
+  - **Steam:** Steam now ships version **6.4.46**, which this port **does not support yet**: the setup stops with
+    "Found Kingdom Rush Desktop version 6.4.46". You might find an older 5.x build in Steam under the game's
+    Properties > Betas (untested by us; if it works, please tell us which one).
 - About **650 MB free on ux0:** while the setup runs (your exe is 358 MB, the converted game ~280 MB). Afterwards
   ~280 MB if you let the setup delete the exe.
 
@@ -29,7 +31,7 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
    title ID **KRVT00003**.
 2. On your PC, find `Kingdom Rush.exe` in your game folder:
    - GOG: usually `C:\GOG Games\Kingdom Rush\` (or right-click the game in GOG Galaxy > Manage installation > Show folder).
-   - Steam: right-click Kingdom Rush > Manage > Browse local files.
+   - Steam (only for a 5.x build, see above): right-click Kingdom Rush > Manage > Browse local files.
 3. Copy `Kingdom Rush.exe` to your Vita as **`ux0:data/KingdomRushVita/Kingdom Rush.exe`** (VitaShell's FTP or
    USB mode; create the `KingdomRushVita` folder if it is not there). Copy it as it is: do not rename, unpack or
    change it. Below, "the data folder" means `ux0:data/KingdomRushVita/`.
@@ -96,8 +98,9 @@ are optional.
 
 ## Problems
 
-- The setup says the version is not supported: it is not a 5.x desktop build (for example a very old one). Tell us
-  which version it found.
+- The setup says the version is not supported: it is not a 5.x desktop build. Most often this is Steam's current
+  6.x build, which is not supported yet (use the GOG version; see "What you need"). Otherwise tell us which version
+  it found.
 - "Not enough space": free the amount it shows on ux0: and start again.
 
 ## Sending a bug report

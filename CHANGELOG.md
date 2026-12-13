@@ -20,7 +20,7 @@ Version numbers are MAJOR.MINOR; the app shows its version on the setup screen a
   (measured on PC in a busy battle: 5.1% -> 0.9% of Lua time).
 - Loading a stage or going back to the map freezes about 0.4 s less than in the earlier test builds: a memory clean-up
   that freed almost nothing now runs only when video memory is nearly full.
-- Runs the desktop Kingdom Rush (5.6.12, GOG or Steam) from your own `Kingdom Rush.exe`, converted on the Vita on the
+- Runs the desktop Kingdom Rush (5.6.12, the GOG version; Steam has since moved to 6.x, not supported yet) from your own `Kingdom Rush.exe`, converted on the Vita on the
   first launch (about 3 minutes at 500 MHz; resumable). No game data is in the VPK.
 - 960x544, locked 30 FPS. The game's launcher window is skipped (fixed resolution and frame rate).
 - Battle HUD at 1.5x the desktop size; world-map menus (Hero room, Upgrades, Encyclopedia, Achievements, Options) at
