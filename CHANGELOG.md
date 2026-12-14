@@ -3,6 +3,16 @@
 Version numbers are MAJOR.MINOR[.PATCH]; the app shows its version on the setup screen and at the top of `log.txt`
 (`klove-vita 0.1.1 ...`). The Vita's app information shows 0.1 as `00.01` and 0.1.1 as `00.11`.
 
+## 0.1.2 (early release)
+
+Only the first-launch setup changed; checked on PC, not on a Vita. If your game is already set up, nothing changes.
+
+- Setup, experimental: an empty `try_any_version.txt` in the data folder lets the setup try a version it does not
+  support (such as Steam's 6.4.46), with an on-screen warning. Untested: see the README.
+- Setup: the log now names the game's version, its script format and how many files of each kind it has (no game
+  content), to help with reports. Scripts in a format the port cannot run (LuaJIT 2.1) stop the setup with a message.
+- Known: older 4.x desktop builds convert with the opt-in but stop on the first frame (checked on PC with 4.2.22).
+
 ## 0.1.1 (early release)
 
 Install it over 0.1 with VitaShell: your saves and the converted game are kept, the setup does not run again.

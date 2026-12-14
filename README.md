@@ -6,7 +6,7 @@ version only** (see "What you need": Steam's current build is not supported yet)
 
 Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: this port does not work without it.
 
-> Status: **early release (0.1.1)**. It plays well on the Vita, but expect bugs: please report them (see "Sending a
+> Status: **early release (0.1.2)**. It plays well on the Vita, but expect bugs: please report them (see "Sending a
 > bug report" below).
 
 ## What you need
@@ -21,6 +21,7 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
   - **Steam:** Steam now ships version **6.4.46**, which this port **does not support yet**: the setup stops with
     "Found Kingdom Rush Desktop version 6.4.46". You might find an older 5.x build in Steam under the game's
     Properties > Betas (untested by us; if it works, please tell us which one).
+  - **Experimental, at your own risk:** see "Trying Steam's 6.x anyway" below.
 - About **650 MB free on ux0:** while the setup runs (your exe is 358 MB, the converted game ~280 MB). Afterwards
   ~280 MB if you let the setup delete the exe.
 
@@ -54,6 +55,21 @@ Not affiliated with or endorsed by Ironhide Game Studio. Please buy the game: th
    2. In VitaShell, open the data folder and install `KingdomRushVita_icon.vpk`.
    3. The new bubble (at the end of the home screen) has the game's icon and LiveArea. If you set a PSVshell
       overclock for KRVT00003, check it is still there.
+
+### Trying Steam's 6.x anyway (experimental)
+
+Nobody has run Steam's current build (6.4.46) with this port yet, so it may fail during the setup or in the game. To
+try it anyway:
+
+1. Before step 4 above, create an empty file named **`try_any_version.txt`** in the data folder
+   (`ux0:data/KingdomRushVita/`).
+2. Start the game. The setup shows "EXPERIMENTAL: VERSION ... IS UNTESTED AND MAY NOT WORK" and carries on.
+3. Whatever happens, please send `log.txt` and `log.txt.prev` from the data folder (see "Sending a bug report") and
+   say how far it got. The log lists the game's version and file counts, never game content.
+
+If its scripts turn out to be in a newer format the port cannot run, the setup stops and says so; nothing is changed.
+Older 4.x builds are known not to work: they convert, then stop on the first frame (checked on PC with 4.2.22).
+To go back, delete the `game` folder and `data.txt` in the data folder and run the setup again with a GOG copy.
 
 ### Updating to a newer version
 

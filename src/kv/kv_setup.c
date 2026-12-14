@@ -261,11 +261,54 @@ static int check_version(void)
       break;
     }
   free(b);
+#ifndef __vita__
+  if (getenv("KV_SETUP_FAKE_VERSION")) {   /* PC test of the version paths without another copy of the game */
+    snprintf(S.version, sizeof S.version, "%s", getenv("KV_SETUP_FAKE_VERSION"));
+    kv_log("setup: version replaced by KV_SETUP_FAKE_VERSION (PC test): %s", S.version);
+  }
+#endif
+  {   /* diagnostics for reports (names and counts only, no game content): the script format and the files by type.
+         The port runs LuaJIT 2.0 bytecode (header 1B 4C 4A 01); 2.1 bytecode (version byte 02) cannot load at all. */
+    const Job *m = find_job("main.lua");
+    uint8_t *h = m ? read_entry(m) : NULL;
+    int nlua = 0, nimg = 0, nsnd = 0, noth = 0, bcver = -1;
+    if (h && m->usize >= 4 && memcmp(h, "\x1bLJ", 3) == 0) bcver = h[3];
+    free(h);
+    for (k = 0; k < S.njobs; k++) {
+      const char *x = strrchr(S.jobs[k].name, '.');
+      if (x && strcmp(x, ".lua") == 0) nlua++;
+      else if (x && (strcmp(x, ".png") == 0 || strcmp(x, ".jpg") == 0)) nimg++;
+      else if (x && (strcmp(x, ".ogg") == 0 || strcmp(x, ".wav") == 0)) nsnd++;
+      else noth++;
+    }
+    kv_log("setup: game %s: scripts %s, %d .lua, %d images, %d sounds, %d other files", S.version[0] ? S.version : "UNKNOWN",
+           bcver == 1 ? "LuaJIT 2.0 bytecode" : bcver == 2 ? "LuaJIT 2.1 bytecode" : bcver < 0 ? "source or unknown format" : "LuaJIT bytecode (unknown version)",
+           nlua, nimg, nsnd, noth);
+    if (bcver >= 2) {
+      snprintf(S.err, sizeof S.err, "FOUND KINGDOM RUSH DESKTOP VERSION %s.|ITS SCRIPTS ARE A NEWER LUAJIT FORMAT (2.1)|"
+               "THAT THIS PORT CANNOT RUN.|USE THE GOG VERSION (TESTED: %s).", S.version[0] ? S.version : "UNKNOWN", SUPPORTED[0]);
+      kv_log("setup: [compat] stopped: LuaJIT bytecode version %d, this port runs version 1 (LuaJIT 2.0)", bcver);
+      return 0;
+    }
+  }
   for (k = 0; SUPPORTED[k]; k++) if (strcmp(S.version, SUPPORTED[k]) == 0) return 1;
   if (strncmp(S.version, "5.", 2) == 0) {   /* another 5.x desktop build: allowed, with a warning (reported from the log) */
     S.untested = 1;
     kv_log("setup: [compat] Kingdom Rush desktop %s is untested (tested: %s); continuing", S.version, SUPPORTED[0]);
     return 1;
+  }
+  {   /* experimental opt-in (owner's call, 2026-12-14): a file try_any_version.txt in the data folder lets any other
+         version through, marked untested, at the player's own risk (Steam's 6.x has never been run with this port) */
+    char opt[600];
+    FILE *f;
+    snprintf(opt, sizeof opt, "%s/try_any_version.txt", S.root);
+    if ((f = fopen(opt, "r")) != NULL) {
+      fclose(f);
+      S.untested = 2;
+      kv_log("setup: [compat] Kingdom Rush desktop %s is not a 5.x build; continuing because try_any_version.txt is "
+             "present (experimental, tested: %s)", S.version[0] ? S.version : "UNKNOWN", SUPPORTED[0]);
+      return 1;
+    }
   }
   /* Steam ships 6.4.46 (a tester's report, 2026-12-13); 6.x is not supported yet: say which copy works */
   snprintf(S.err, sizeof S.err, "FOUND KINGDOM RUSH DESKTOP VERSION %s.|THIS PORT NEEDS A 5.X BUILD: THE GOG VERSION|"
@@ -930,7 +973,10 @@ int kv_setup_run(const char *root)
     fin = done >= n || S.err[0];
     left = p > 0.03 ? el * (1 - p) / p : -1;
     frame_begin();
-    if (S.untested) {
+    if (S.untested == 2) {
+      snprintf(line, sizeof line, "EXPERIMENTAL: VERSION %s IS UNTESTED AND MAY NOT WORK (TESTED: %s)", S.version, SUPPORTED[0]);
+      text_center(140, 2, line, 1.0f, 0.55f, 0.35f);
+    } else if (S.untested) {
       snprintf(line, sizeof line, "UNTESTED VERSION %s (TESTED: %s): PLEASE REPORT HOW IT RUNS", S.version, SUPPORTED[0]);
       text_center(140, 2, line, 1.0f, 0.75f, 0.35f);
     } else {
